@@ -9,6 +9,7 @@
 
 import { Fragment, createElement, useState } from 'react';
 import type { Key, ReactNode } from 'react';
+import { UnavailableImage } from './unavailable-image.js';
 import clsx from 'clsx';
 import type * as Md from 'mdast';
 import type {} from 'mdast-util-math';
@@ -258,7 +259,12 @@ function renderNode(node: Md.RootContent, key: Key, context: MarkdownRenderConte
           {heading}
           {pictures.map((src, index) => (
             <span key={`${key}:shot:${index}`} className={css.headingShot}>
-              <MarkdownImage src={src} alt={src} destination={src} />
+              <MarkdownImage
+                src={src}
+                alt={src}
+                destination={src}
+                attempted={(context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(src)}
+              />
             </span>
           ))}
         </Fragment>
@@ -744,15 +750,16 @@ function plainText(children: ReactNode[]): string {
 function pictureForMention(token: string, context: MarkdownRenderContext): ReactNode {
   const resolved = pictureSourceFor(token, context.pathImages);
   if (resolved === undefined) return undefined;
-  return <MarkdownImage src={resolved} alt={token.trim()} destination={token.trim()} />;
+  // Same diagnostic as a plain image reference: a file link's picture can also 404, and the
+  // joined path is what explains it.
+  const attempted = (context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(token)
+  return <MarkdownImage src={resolved} alt={token.trim()} destination={token.trim()} attempted={attempted} />;
 }
 
 /**
  * Re-exported so the fixture and callers that name this module keep working; the component
  * moved out to keep this file under its `max-lines` cap.
  */
-import { UnavailableImage } from './unavailable-image.js'
-
 export { UnavailableImage }
 
 // Harness 0.2.2-rc.5 render.tsx, ported: a module counter, not useId. useId
