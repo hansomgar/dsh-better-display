@@ -10,7 +10,8 @@
 import { Fragment, createElement, useEffect, useState } from 'react';
 import type { Key, ReactNode } from 'react';
 import { UnavailableImage } from './unavailable-image.js';
-import { freshImageUrl, nextImageLoad, rescueImage } from './rescue-image.js';
+import { rescueImage, workspaceOf } from './rescue-image.js';
+import { freshImageUrl, nextImageLoad } from './rescue-image.js';
 import clsx from 'clsx';
 import type * as Md from 'mdast';
 import type {} from 'mdast-util-math';
@@ -264,6 +265,7 @@ function renderNode(node: Md.RootContent, key: Key, context: MarkdownRenderConte
                 src={src}
                 alt={src}
                 destination={src}
+                cwd={workspaceOf(context)}
                 attempted={(context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(src)}
               />
             </span>
@@ -677,6 +679,7 @@ function renderImage(
       alt={alt}
       destination={url}
       attempted={attempted}
+      cwd={workspaceOf(context)}
       zoomable={context.inLink !== true}
     />
   );
@@ -754,7 +757,7 @@ function pictureForMention(token: string, context: MarkdownRenderContext): React
   // Same diagnostic as a plain image reference: a file link's picture can also 404, and the
   // joined path is what explains it.
   const attempted = (context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(token)
-  return <MarkdownImage src={resolved} alt={token.trim()} destination={token.trim()} attempted={attempted} />;
+  return <MarkdownImage src={resolved} alt={token.trim()} destination={token.trim()} attempted={attempted} cwd={workspaceOf(context)} />;
 }
 
 /**

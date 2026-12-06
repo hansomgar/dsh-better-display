@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -59,3 +60,15 @@ test('a file outside the skip list is not reached through one', () => {
   const result = resolveWorkspaceImage(workspace, 'ui-preview/vendored.png')
   assert.equal(result.path, undefined, 'skipped directory is not searched')
 })
+
+test('every image call site passes a workspace, or the rescue never fires', () => {
+  // The rescue effect returns early when `cwd` is undefined. A call site that forgets the
+  // prop is silent: no request, no error, and the placeholder stays. This reads the render
+  // source and checks each `<MarkdownImage` hands one in.
+  const source = readFileSync(new URL('../src/client/markdown/render.tsx', import.meta.url), 'utf8');
+  const sites = [...source.matchAll(/<MarkdownImage\b[\s\S]*?\/>/g)].map(m => m[0]);
+  assert.ok(sites.length >= 2, 'expected image call sites');
+  for (const site of sites) {
+    assert.match(site, /cwd=\{workspaceOf\(context\)\}/u, 'call site passes cwd:\n' + site.slice(0, 120));
+  }
+});
