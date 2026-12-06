@@ -161,9 +161,9 @@ export interface MarkdownRenderContext {
 }
 
 /**
- * Render top-level blocks. Nodes that render nothing (definitions, unmapped
- * types) are dropped rather than kept as null placeholders, matching the
- * replaced pipeline's child lists so separator newlines land identically.
+ * Render top-level blocks. Nodes that render nothing (definitions, unmapped types) are
+ * dropped rather than kept as null placeholders, matching the replaced pipeline's child
+ * lists so separator newlines land identically.
  * @param blocks - Blocks with their stream-stable render keys.
  * @param context - The pass state; footnote numbering mutates in document order.
  * @returns One React node per rendered block.
@@ -184,8 +184,8 @@ export function renderBlocks(
 
 /**
  * Interleave the newline text nodes the replaced pipeline emitted between block-level
- * children. They are invisible between elements but coalesce into adjacent literal
- * raw-HTML text, where the DOM parity fixtures pin them.
+ * children: invisible between elements, but they coalesce into adjacent literal raw-HTML
+ * text, where the DOM parity fixtures pin them.
  * @param elements - Rendered block children with empty renders already dropped.
  * @param edges - Also emit the leading and trailing newline (hast's loose wrap).
  * @returns The interleaved children.
@@ -653,10 +653,11 @@ function renderImage(
       /* A vocabulary result must be an absolute URL. */
     }
   }
+  // The fork's own addition to the resolver, so it is read defensively: the Host's
+  // `MarkdownPathImages` does not declare it. Computed once, because both failure branches
+  // need it — the resolver's (`unresolved`) and the image's own (`failed`).
+  const attempted = (context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(url)
   if (imageSrc === undefined) {
-    // `attempted` is the fork's own addition to the resolver, so it is read defensively:
-    // the Host's `MarkdownPathImages` does not declare it.
-    const attempted = (context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(url)
     return <UnavailableImage key={key} alt={alt} destination={url} state="unresolved" attempted={attempted} />
   }
   // `![alt](path)` is a picture reference: the original view shows the picture and
@@ -668,6 +669,7 @@ function renderImage(
       src={imageSrc}
       alt={alt}
       destination={url}
+      attempted={attempted}
       zoomable={context.inLink !== true}
     />
   );
@@ -675,8 +677,7 @@ function renderImage(
 
 /**
  * A file link: the chip, then its picture underneath. @param url - the authored destination.
- * @param children - the link's rendered text.
- * @param key - the render key.
+ * @param children - the link's rendered text. @param key - the render key.
  * @param context - the render context, for the file vocabulary and path resolver.
  */
 function renderLink(
@@ -736,8 +737,7 @@ function plainText(children: ReactNode[]): string {
 /**
  * The picture a link or mention points at, when it points at an image file. The original
  * view shows only the file name for these; the picture is what this adds, and the name
- * itself is never replaced.
- * @param token - the destination or authored token.
+ * itself is never replaced. @param token - the destination or authored token.
  * @param context - the render context, for the path-to-URL resolver.
  * @returns the picture node, or undefined when the target is not a resolvable image.
  */
@@ -748,30 +748,12 @@ function pictureForMention(token: string, context: MarkdownRenderContext): React
 }
 
 /**
- * A local image destination that resolved to no displayable URL, or an image that failed to
- * decode. Both stay visible: a silently missing picture looks the same as an answer that
- * never had one. The authored destination is shown so the path can be copied.
- * `attempted` is the absolute path the resolver looked for. A relative destination is
- * joined onto the Session workspace, and the join is where a mistake hides — only the
- * joined path shows that `..\docs\a.png` landed outside the project.
+ * Re-exported so the fixture and callers that name this module keep working; the component
+ * moved out to keep this file under its `max-lines` cap.
  */
-export function UnavailableImage({ alt, destination, state, attempted }: { alt: string; destination: string; state: 'unresolved' | 'failed'; attempted?: string }): ReactNode {
-  // Only when it adds something: an absolute destination would just repeat the line above.
-  const extra = attempted !== undefined && attempted !== destination ? attempted : undefined
-  return (
-    <span className={css.imageUnavailable} data-markdown-image-unavailable={state} role="img" aria-label={alt || destination}>
-      <span className={css.imageUnavailableGlyph} aria-hidden="true">🖼</span>
-      <span className={css.imageUnavailableCopy}>
-        <span>{state === 'failed' ? '图片加载失败' : '此图片无法在阅读页显示'}</span>
-        {alt && <span className={css.imageUnavailableAlt}>{alt}</span>}
-        {destination && <code className={css.imageUnavailablePath}>{destination}</code>}
-        {extra !== undefined && (
-          <span className={css.imageUnavailablePath} data-markdown-image-attempted>请求路径：{extra}</span>
-        )}
-      </span>
-    </span>
-  )
-}
+import { UnavailableImage } from './unavailable-image.js'
+
+export { UnavailableImage }
 
 // Harness 0.2.2-rc.5 render.tsx, ported: a module counter, not useId. useId
 // derives from tree position, so images at the same position in two sessions
@@ -801,11 +783,14 @@ function MarkdownImage({
   src,
   alt,
   destination,
+  attempted,
   zoomable = true
 }: {
   src: string;
   alt: string;
   destination: string;
+  /** The absolute path the destination resolved to, for the failure placeholder. */
+  attempted?: string;
   /** False inside a link, where a click must keep navigating. */
   zoomable?: boolean;
 }): ReactNode {
@@ -813,7 +798,10 @@ function MarkdownImage({
   // A file rewritten during the session must not show its cached bytes, so each mount
   // gets its own load tag.
   const [load] = useState(nextImageLoad);
-  if (failed) return <UnavailableImage alt={alt} destination={destination} state="failed" />;
+  // A picture whose URL was built but whose bytes did not arrive reaches this branch, not
+  // the resolver's: the path was joined, the request was made, and the file was not there.
+  // That is exactly the case where the joined path explains the failure, so it is passed on.
+  if (failed) return <UnavailableImage alt={alt} destination={destination} state="failed" attempted={attempted} />;
   const picture = (
     <img
       className={css.image}
@@ -905,8 +893,7 @@ function renderFootnoteReference(
 /**
  * Render the trailing footnote section for every footnote referenced during
  * the pass, in first-reference order, with one plain-text back-reference
- * marker per rendered reference.
- * @param context - The pass state after all blocks rendered.
+ * marker per rendered reference. @param context - The pass state after all blocks rendered.
  * @returns The section, or null when no referenced footnote has a definition.
  */
 export function renderFootnoteSection(context: MarkdownRenderContext): ReactNode | null {
