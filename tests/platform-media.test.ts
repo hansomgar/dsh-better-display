@@ -93,8 +93,7 @@ test('line and fragment locators stay display metadata, not part of the filename
   assert.equal(localImagePath('/tmp/a%23b.png'), '/tmp/a#b.png');
 });
 
-test('relative destinations resolve against the Session workspace, absolute ones do not need it', () => {
-  // The host join keeps the relative tail's own separators. A Windows root
+test('relative destinations resolve against the Session workspace, absolute ones do not need it', () => {  // The host join keeps the relative tail's own separators. A Windows root
   // supplies the separator after the root and does not rewrite `/` inside the tail.
   assert.equal(
     resolveImagePath(String.raw`C:\repo`, 'shots/a.png'),
@@ -163,4 +162,32 @@ test('a deployment prefix and the desktop origin both keep the file route reacha
     desktop.resolve('/tmp/a.png'),
     'dsh-app://app/api/file?path=' + encodeURIComponent('/tmp/a.png')
   );
+});
+
+test('a destination that climbs out of the workspace is folded before the file route sees it', () => {
+  // `resolveWorkspacePath` only joins text and strips a leading `./`, so a relative
+  // destination such as `..\docs\a.png` came back as `<cwd>/..\docs\a.png`. The host
+  // file route refuses a path holding `..`, and the reader showed 图片加载失败 instead.
+  assert.equal(
+    resolveImagePath('E:/Data/project/sub', String.raw`..\docs\ui\shot.png`),
+    String.raw`E:/Data\project\docs\ui\shot.png`
+  );
+  // Two levels up.
+  assert.equal(
+    resolveImagePath('E:/Data/a/b/c', String.raw`..\..\docs\x.png`),
+    String.raw`E:/Data\a\docs\x.png`
+  );
+  // Climbing past the root stops at the root rather than leaving `..` behind.
+  assert.equal(resolveImagePath('/repo', '../../../../etc/passwd'), '/etc/passwd');
+  // A line locator on a relative destination is display metadata, not part of the name.
+  assert.equal(resolveImagePath('/repo', '../a.png:12'), '/a.png');
+});
+
+test('folding leaves a path without dot segments byte-for-byte', () => {
+  // The fold must not rewrite separators or otherwise touch a path the host already
+  // produced: `C:\repo\shots/a.png` is what `resolveWorkspacePath` returns, mixed
+  // separators and all, and the file route accepts it.
+  assert.equal(resolveImagePath(String.raw`C:\repo`, 'shots/a.png'), String.raw`C:\repo\shots/a.png`);
+  assert.equal(resolveImagePath('/repo', 'docs/a.png'), '/repo/docs/a.png');
+  assert.equal(resolveImagePath('/repo', '/abs/a.png'), '/abs/a.png');
 });

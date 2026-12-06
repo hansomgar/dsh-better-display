@@ -121,9 +121,13 @@ function authoredPath(value: string): string | undefined {
   const locator = COLON_LOCATOR.exec(path);
   if (locator !== null) {
     const stripped = path.slice(0, locator.index);
-    // Keep `C:` itself: only a stripped absolute path is a real path.
-    if (stripped.length > 0 && isAbsoluteWorkspacePath(stripped) && !hostilePath(stripped)) {
-      path = stripped;
+    // A drive letter on its own (`C:`) is not a path, so an absolute result is preferred.
+    // A relative destination gets the same treatment: `..\a.png:12` names `..\a.png`, and
+    // leaving the locator on made the host file route treat it as part of the filename.
+    if (stripped.length > 0 && !hostilePath(stripped)) {
+      const absolute = isAbsoluteWorkspacePath(stripped);
+      const relative = !isAbsoluteWorkspacePath(path);
+      if (absolute || relative) path = stripped;
     }
   }
   return hostilePath(path) ? undefined : path;
@@ -147,6 +151,66 @@ export function localImagePath(value: string): string | undefined {
 }
 
 /**
+ * Collapse `.` and `..` segments in an absolute path, keeping the spelling native.
+ *
+ * `resolveWorkspacePath` only joins text, so a workspace-relative destination that starts
+ * with `..` keeps those segments; the host file route refuses a path containing them.
+ * This walks the segments instead of using `path.resolve`, so a Windows drive and the
+ * author's separators survive unchanged.
+ *
+ * A `..` at the root has nothing to climb and is dropped, the way a filesystem treats it.
+ * @param value - an absolute path, or any path text.
+ * @returns the same path with `.` removed and `..` folded into its parent.
+ */
+function collapseSegments(value: string, cwd?: string): string {
+  // Nothing to fold: leave the text exactly as the host joined it. Rewriting the
+  // separators here would change a path the file route already accepts, and the merge
+  // that produced it is not this function's business.
+  if (!/(?:^|[\\/])\.\.?(?:[\\/]|$)/u.test(value)) return value;
+  // A UNC root is `\\host\share`; the share is not climbable, so keep it whole.
+  const unc = /^[\\/]{2}[^\\/]+[\\/][^\\/]+/u.exec(value);
+  if (unc !== null) {
+    const root = unc[0];
+    return root + fold(value.slice(root.length), value.includes('\\') ? '\\' : '/');
+  }
+  // `C:\` — a drive root. `C:foo` is drive-relative, not rooted, so it takes the generic
+  // path below and is folded like any other text.
+  const drive = /^[A-Za-z]:[\\/]/u.exec(value);
+  if (drive !== null) {
+    return drive[0].slice(0, 2) + fold(value.slice(2), value.includes('\\') ? '\\' : '/');
+  }
+  // Not rooted: the separator belongs to the workspace this was joined onto, because that
+  // is the one `resolveWorkspacePath` used to append the tail.
+  const separator = cwd !== undefined && cwd.length > 0 ? (cwd.includes('\\') ? '\\' : '/') : value.includes('\\') ? '\\' : '/';
+  return fold(value, separator);
+}
+
+/**
+ * Fold `.` and `..` in path text, rebuilding with one separator.
+ * @param tail - path text from the root onward.
+ * @param separator - the separator to join the kept segments with.
+ * @returns the collapsed text, still led by a separator when the input had one.
+ */
+function fold(tail: string, separator: string): string {
+  const leading = /^[\\/]+/u.exec(tail);
+  const kept: string[] = [];
+  for (const segment of tail.split(/[\\/]+/u)) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
+      // Climbing past the root keeps nothing: the result stays at the root, the way a
+      // filesystem treats `C:\..\..`. Leaving the `..` in would hand the file route a
+      // path it refuses, which is the very failure this folding exists to avoid.
+      if (kept.length > 0) kept.pop();
+      continue;
+    }
+    kept.push(segment);
+  }
+  const body = kept.join(separator);
+  if (leading === null) return body;
+  return leading[0].charAt(0) + body;
+}
+
+/**
  * Resolve an authored image destination against the Session workspace.
  * @param cwd - the Session's working directory, when the Host reported one.
  * @param value - authored destination.
@@ -159,7 +223,12 @@ export function resolveImagePath(cwd: string | undefined, value: string): string
   // Drop it here so both linked copies join the same way, then let the host
   // helper do the join. The host helper returns a UNC workspace unchanged.
   const normalized = direct.replace(/^(?:\.\/|\.\\)+/u, '');
-  const resolved = resolveWorkspacePath(cwd, normalized);
+  const joined = resolveWorkspacePath(cwd, normalized);
+  // `resolveWorkspacePath` joins text and strips only a leading `./`, so a destination
+  // such as `..\docs\a.png` comes back as `<cwd>\..\docs\a.png` with the `..` still in
+  // it. The host file route refuses that spelling, which reached the reader as
+  // "图片加载失败". Collapse the segments the join left behind.
+  const resolved = collapseSegments(joined, cwd);
   if (hostilePath(resolved) || fileMediaUrl(PATH_GATE, resolved) === undefined) return undefined;
   return resolved;
 }
