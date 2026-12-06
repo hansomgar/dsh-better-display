@@ -3,7 +3,7 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { test } from 'vitest';
 import { apply } from '../src/dsh-better-display.js';
-import { metricsPayload, recordRouteDuration, recordRouteHit, ROUTE_METRICS, ROUTE_REVEAL, ROUTE_SKILL_STATUS } from '../src/metrics.js';
+import { metricsPayload, recordRouteDuration, recordRouteHit, ROUTE_METRICS, ROUTE_RESOLVE_IMAGE, ROUTE_REVEAL, ROUTE_SKILL_STATUS } from '../src/metrics.js';
 
 test('route hit counter increments', () => {
   const before = metricsPayload();
@@ -29,7 +29,7 @@ test('GET /better-display/metrics returns the incremented route counter', () => 
     },
     effect(run: () => void) { run(); },
   } as never, { flags: { readerEnabled: true } });
-  assert.deepEqual(routes.map(route => route.path).sort(), [ROUTE_METRICS, ROUTE_REVEAL, ROUTE_SKILL_STATUS].sort());
+  assert.deepEqual(routes.map(route => route.path).sort(), [ROUTE_METRICS, ROUTE_RESOLVE_IMAGE, ROUTE_REVEAL, ROUTE_SKILL_STATUS].sort());
   const metrics = routes.find(route => route.path === ROUTE_METRICS);
   assert.ok(metrics);
   const before = metricsPayload().counters.dsh_better_display_route_hits_total[ROUTE_METRICS] ?? 0;

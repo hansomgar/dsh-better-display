@@ -307,6 +307,14 @@ export interface PathImageResolver {
    * tells a mistyped relative path from a file the route refuses.
    */
   attempted: (value: string) => string | undefined;
+  /**
+   * The Session workspace this resolver was built for.
+   *
+   * A failed load asks the Host to search that workspace for the file, and the workspace is
+   * already bound here — carrying it on the resolver keeps it reachable from the renderer
+   * without threading another prop through every layer.
+   */
+  workspace: string | undefined;
 }
 
 /**
@@ -326,6 +334,7 @@ export function readerPathImagesFor(cwd?: string, base?: string): PathImageResol
       if (path === undefined) return undefined;
       return fileMediaUrlForBase(page, path);
     },
-    attempted: (value: string) => attemptedImagePath(cwd, value)
+    attempted: (value: string) => attemptedImagePath(cwd, value),
+    workspace: cwd
   };
 }

@@ -1,8 +1,15 @@
 export const ROUTE_REVEAL = '/better-display/reveal';
 export const ROUTE_SKILL_STATUS = '/better-display/skill-status';
 export const ROUTE_METRICS = '/better-display/metrics';
+/** Finds an image the reader could not resolve, by searching the workspace. */
+export const ROUTE_RESOLVE_IMAGE = '/better-display/resolve-image';
 
-export const ROUTE_HITS = [ROUTE_REVEAL, ROUTE_SKILL_STATUS, ROUTE_METRICS] as const;
+export const ROUTE_HITS = [
+  ROUTE_REVEAL,
+  ROUTE_SKILL_STATUS,
+  ROUTE_METRICS,
+  ROUTE_RESOLVE_IMAGE
+] as const;
 
 export interface RouteTiming {
   count: number;

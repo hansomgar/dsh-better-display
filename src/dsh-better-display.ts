@@ -2,8 +2,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Context } from '@deepseek-ai/cordis';
 import { loadFlags, type Flags } from './flags.js';
 import { createLogger, requestIdOf } from './log.js';
-import { metricsPayload, recordRouteDuration, recordRouteHit, ROUTE_METRICS, ROUTE_REVEAL, ROUTE_SKILL_STATUS } from './metrics.js';
+import { metricsPayload, recordRouteDuration, recordRouteHit, ROUTE_METRICS, ROUTE_RESOLVE_IMAGE, ROUTE_REVEAL, ROUTE_SKILL_STATUS } from './metrics.js';
 import { createRevealHandler, revealRoots } from './reveal.js';
+import { resolveWorkspaceImage } from './resolve-image.js';
 import { scanGenerativeMcpappsStatus } from './skill-roots.js';
 import { skillsFromListResult, toPublicSkillStatus } from './skill-status.js';
 
@@ -113,9 +114,42 @@ export function apply(ctx: Context, options?: { readonly flags?: Flags }): void 
           writeJson(res, 200, metricsPayload());
         },
       });
+      // An image the reader could not resolve: the browser built a URL from the authored
+      // destination and got a 404. This looks inside the workspace for a file whose path
+      // ends the way the author wrote it, so a destination joined against the wrong
+      // directory still shows its picture instead of a failure placeholder.
+      const disposeResolveImage = ctx.webServer!.register({
+        kind: 'exact',
+        path: ROUTE_RESOLVE_IMAGE,
+        handler: (req, res) => {
+          const requestId = beginRequest(req, res, ROUTE_RESOLVE_IMAGE);
+          if (req.method !== 'GET') {
+            res.statusCode = 405;
+            res.end();
+            return;
+          }
+          try {
+            const url = new URL(req.url ?? '', 'http://127.0.0.1');
+            const cwd = url.searchParams.get('cwd') ?? undefined;
+            const destination = url.searchParams.get('destination') ?? '';
+            if (destination === '') {
+              writeJson(res, 400, { ok: false, error: 'destination is required' });
+              return;
+            }
+            writeJson(res, 200, resolveWorkspaceImage(cwd, destination));
+          } catch (err) {
+            log.error('resolve-image failed', {
+              requestId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+            writeJson(res, 500, { ok: false, error: String(err) });
+          }
+        },
+      });
       return () => {
         disposeReveal();
         disposeSkill();
+        disposeResolveImage();
         disposeMetrics();
       };
     }, 'dsh-better-display: reveal, skill-status, and metrics routes');

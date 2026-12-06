@@ -7,9 +7,10 @@
  * and KaTeX runs without trusted commands. Unknown node types render nothing.
  */
 
-import { Fragment, createElement, useState } from 'react';
+import { Fragment, createElement, useEffect, useState } from 'react';
 import type { Key, ReactNode } from 'react';
 import { UnavailableImage } from './unavailable-image.js';
+import { freshImageUrl, nextImageLoad, rescueImage } from './rescue-image.js';
 import clsx from 'clsx';
 import type * as Md from 'mdast';
 import type {} from 'mdast-util-math';
@@ -761,36 +762,15 @@ function pictureForMention(token: string, context: MarkdownRenderContext): React
  * moved out to keep this file under its `max-lines` cap.
  */
 export { UnavailableImage }
+export { freshImageUrl }
 
-// Harness 0.2.2-rc.5 render.tsx, ported: a module counter, not useId. useId
-// derives from tree position, so images at the same position in two sessions
-// would share a URL.
-let imageLoads = 0
-const nextImageLoad = (): number => ++imageLoads
-
-/**
- * Tag a Host file-route image URL with its mount's load number. Browsers reuse a same-URL
- * image within one document despite `no-store`, so without the tag a newly rendered image
- * of a rewritten file would show the earlier bytes.
- * @param url - Absolute resolved image URL; URLs outside the `api/file` route stay unchanged.
- * @param load - Number allocated once per mounted image.
- * @returns The URL with a `load` query parameter, or the unchanged URL.
- */
-export function freshImageUrl(url: string, load: number): string {
-  let fresh: URL
-  try { fresh = new URL(url) }
-  catch { return url }
-  if (!fresh.pathname.endsWith('/api/file')) return url
-  // Appending preserves the resolver's existing query encoding.
-  fresh.search = `${fresh.search === '' ? '?' : `${fresh.search}&`}load=${load}`
-  return fresh.href
-}
 
 function MarkdownImage({
   src,
   alt,
   destination,
   attempted,
+  cwd,
   zoomable = true
 }: {
   src: string;
@@ -798,6 +778,8 @@ function MarkdownImage({
   destination: string;
   /** The absolute path the destination resolved to, for the failure placeholder. */
   attempted?: string;
+  /** Workspace, so a failed load can ask the Host to search for the file. */
+  cwd?: string;
   /** False inside a link, where a click must keep navigating. */
   zoomable?: boolean;
 }): ReactNode {
@@ -805,14 +787,27 @@ function MarkdownImage({
   // A file rewritten during the session must not show its cached bytes, so each mount
   // gets its own load tag.
   const [load] = useState(nextImageLoad);
-  // A picture whose URL was built but whose bytes did not arrive reaches this branch, not
-  // the resolver's: the path was joined, the request was made, and the file was not there.
-  // That is exactly the case where the joined path explains the failure, so it is passed on.
+  // The URL was built and the bytes did not arrive: ask the Host whether the workspace
+  // holds a file whose path ends the way the author wrote it, before showing the failure.
+  const [rescued, setRescued] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failed || rescued !== null || cwd === undefined) return;
+    let active = true;
+    void rescueImage(cwd, destination).then(url => {
+      if (active && url !== undefined) {
+        setRescued(url);
+        setFailed(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [failed, rescued, cwd, destination]);
   if (failed) return <UnavailableImage alt={alt} destination={destination} state="failed" attempted={attempted} />;
   const picture = (
     <img
       className={css.image}
-      src={freshImageUrl(src, load)}
+      src={freshImageUrl(rescued ?? src, load)}
       alt={alt}
       onError={() => {
         setFailed(true);
