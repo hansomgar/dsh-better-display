@@ -234,6 +234,24 @@ export function resolveImagePath(cwd: string | undefined, value: string): string
 }
 
 /**
+ * What a destination was resolved to, for the failure placeholder.
+ *
+ * When an image does not render, "图片加载失败" alone says nothing: the destination may be
+ * a typo, a path relative to a workspace that is not the one being displayed, or a file
+ * the route refuses. This returns the absolute path that was tried, so the reader can see
+ * which one it is — a wrong relative path becomes obvious once the joined path is visible.
+ * @param cwd - the Session's working directory, when the Host reported one.
+ * @param value - authored destination.
+ * @returns the joined path, or undefined when the destination never became a path.
+ */
+export function attemptedImagePath(cwd: string | undefined, value: string): string | undefined {
+  const direct = authoredPath(value);
+  if (direct === undefined || isUrlScheme(direct)) return undefined;
+  const joined = resolveWorkspacePath(cwd, direct.replace(/^(?:\.\/|\.\\)+/u, ''));
+  return collapseSegments(joined, cwd);
+}
+
+/**
  * Build the Harness file-route URL for one absolute path.
  * @param base - page base: an `http(s)` URL (deployment prefix included) or
  * `dsh-app://app/` in the desktop shell, exactly as `document.baseURI` holds it.
@@ -282,6 +300,13 @@ export function localPathMediaUrl(
 export interface PathImageResolver {
   /** Resolve one authored destination; absent means "no displayable image". */
   resolve: (value: string) => string | undefined;
+  /**
+   * The absolute path the resolver tried, for the failure placeholder.
+   *
+   * `resolve` answers "is there a URL"; this answers "what was looked for", which is what
+   * tells a mistyped relative path from a file the route refuses.
+   */
+  attempted: (value: string) => string | undefined;
 }
 
 /**
@@ -300,6 +325,7 @@ export function readerPathImagesFor(cwd?: string, base?: string): PathImageResol
       const path = resolveImagePath(cwd, value);
       if (path === undefined) return undefined;
       return fileMediaUrlForBase(page, path);
-    }
+    },
+    attempted: (value: string) => attemptedImagePath(cwd, value)
   };
 }

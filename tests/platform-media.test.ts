@@ -191,3 +191,31 @@ test('folding leaves a path without dot segments byte-for-byte', () => {
   assert.equal(resolveImagePath('/repo', 'docs/a.png'), '/repo/docs/a.png');
   assert.equal(resolveImagePath('/repo', '/abs/a.png'), '/abs/a.png');
 });
+
+test('the failure placeholder can name the path that was tried', () => {
+  // A relative destination is joined onto the Session workspace, and that join is where a
+  // mistake hides: from a workspace one level above the project, `..\docs\a.png` points
+  // outside it and nothing renders. Showing only the authored text leaves the reader with
+  // a path that looks correct, so the resolver exposes the joined one for the placeholder.
+  const resolver = readerPathImagesFor('E:/Data/proj', 'http://127.0.0.1:1/');
+  assert.equal(resolver.attempted('../docs/a.png'), 'E:/Data/docs/a.png');
+  assert.equal(
+    resolver.attempted('sub/docs/a.png'),
+    'E:/Data/proj/sub/docs/a.png'
+  );
+  // A destination that never became a path — a remote URL — has nothing to report.
+  assert.equal(resolver.attempted('https://host/a.png'), undefined);
+});
+
+test('the attempted path is the same join the resolver uses', () => {
+  // Whatever `resolve` accepted, `attempted` must describe; a diagnostic that disagreed
+  // with the real resolution would send the reader after the wrong file.
+  const resolver = readerPathImagesFor('E:/Data/proj', 'http://127.0.0.1:1/');
+  const value = 'sub/a.png';
+  const url = resolver.resolve(value);
+  const tried = resolver.attempted(value);
+  assert.ok(url !== undefined && tried !== undefined);
+  const encoded = /[?&]path=([^&]+)/u.exec(url)?.[1];
+  assert.ok(encoded !== undefined, 'the URL carries the path');
+  assert.equal(decodeURIComponent(encoded), tried, 'both describe one path');
+});

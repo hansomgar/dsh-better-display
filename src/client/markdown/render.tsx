@@ -1,11 +1,10 @@
 // Adapted from DeepSeek Harness b150a551b8d465e31e418e1b2eaf5e79bbb7d28e (MIT). See THIRD_PARTY_NOTICES.md.
 /**
  * Direct mdast→React markdown renderer: one switch over parsed nodes, so streaming can
- * cache frozen blocks as React elements. The rendered DOM is pinned by
- * `tests/fixtures/markdown-dom` and must not drift. Untrusted output follows the replaced
- * pipeline's policy: link and image destinations pass a protocol allowlist, images
- * additionally require absolute HTTP(S), raw HTML renders as literal text, and KaTeX runs
- * without trusted commands. Unknown node types render nothing rather than assertNever.
+ * cache frozen blocks as React elements. The DOM is pinned by `tests/fixtures/markdown-dom`.
+ * Untrusted output follows the replaced pipeline: link and image destinations pass a
+ * protocol allowlist, images require absolute HTTP(S), raw HTML renders as literal text,
+ * and KaTeX runs without trusted commands. Unknown node types render nothing.
  */
 
 import { Fragment, createElement, useState } from 'react';
@@ -74,8 +73,7 @@ export interface ReferenceTargets {
 }
 
 /**
- * Create an empty {@link ReferenceTargets}.
- * @returns Fresh empty maps.
+ * Create an empty {@link ReferenceTargets}. @returns Fresh empty maps.
  */
 export function createReferenceTargets(): ReferenceTargets {
   return { definitions: new Map(), footnotes: new Map() };
@@ -110,8 +108,7 @@ export function collectReferenceTargets(
  */
 export interface MarkdownFileMentions {
   /**
-   * Resolve one inline-code token.
-   * @param value - The authored token, exactly as written.
+   * Resolve one inline-code token. @param value - The authored token, exactly as written.
    * @returns The opener with its accessible label and full-path title, or
    * undefined when the token names no known file — it then stays inert code.
    */
@@ -138,7 +135,6 @@ export interface MarkdownRenderContext {
   readonly fileMentions: MarkdownFileMentions | undefined;
   /**
    * Opens a file chip's target.
-   *
    * The Host scopes this with `MarkdownDelegateProvider` and its own chip reads it from
    * there; this renderer is a plain function, so the owner threads the same opener in.
    * It is the route that reaches the right-hand preview panel.
@@ -151,7 +147,6 @@ export interface MarkdownRenderContext {
   readonly inHeading?: boolean;
   /**
    * Inside inline-only content: `strong`, `em`, `del`, or an anchor.
-   *
    * A `display: block` box cannot live here — the browser hoists it out of the paragraph
    * and the sentence breaks, which is the same failure a heading showed. A picture
    * reference in these positions keeps the picture inline.
@@ -605,11 +600,9 @@ function renderAnchor(url: string, children: ReactNode[], key: Key): ReactNode {
 
 /**
  * The click handler for a file chip. The Host's own chip opens through the nearest
- * `MarkdownDelegateProvider` — the route that reaches the right-hand preview panel — and
- * the owner passes that opener in as `context.openFile`. A mention's own opener is the
- * fallback for scopes that provide none.
- * @param context - the render context.
- * @param path - the file to open.
+ * `MarkdownDelegateProvider` — the route to the right-hand preview panel — and the owner
+ * passes that opener in as `context.openFile`; a mention's own opener is the fallback.
+ * @param context - the render context. @param path - the file to open.
  * @param mention - the vocabulary result, when the token resolved to a known file.
  * @returns the handler to attach to the chip.
  */
@@ -661,7 +654,10 @@ function renderImage(
     }
   }
   if (imageSrc === undefined) {
-    return <UnavailableImage key={key} alt={alt} destination={url} state="unresolved" />
+    // `attempted` is the fork's own addition to the resolver, so it is read defensively:
+    // the Host's `MarkdownPathImages` does not declare it.
+    const attempted = (context.pathImages as { attempted?: (value: string) => string | undefined } | undefined)?.attempted?.(url)
+    return <UnavailableImage key={key} alt={alt} destination={url} state="unresolved" attempted={attempted} />
   }
   // `![alt](path)` is a picture reference: the original view shows the picture and
   // nothing else, so this keeps that and adds no chip. The file-name chip in the
@@ -678,8 +674,7 @@ function renderImage(
 }
 
 /**
- * A file link: the chip, then its picture underneath.
- * @param url - the authored destination.
+ * A file link: the chip, then its picture underneath. @param url - the authored destination.
  * @param children - the link's rendered text.
  * @param key - the render key.
  * @param context - the render context, for the file vocabulary and path resolver.
@@ -733,17 +728,15 @@ function plainText(children: ReactNode[]): string {
 
 /**
  * The small file-type mark the original view puts in front of a file name.
- *
  * Drawn here rather than imported: the Host draws its own icon from a private icon set,
  * and a picture reference should look the same either way — a small mark, then the name.
  * @param props - the destination, whose extension picks the glyph.
  */
 
 /**
- * The picture a link or mention points at, when it points at an image file.
- *
- * The original view shows only the file name for these; the picture is what this adds.
- * The name itself is never replaced.
+ * The picture a link or mention points at, when it points at an image file. The original
+ * view shows only the file name for these; the picture is what this adds, and the name
+ * itself is never replaced.
  * @param token - the destination or authored token.
  * @param context - the render context, for the path-to-URL resolver.
  * @returns the picture node, or undefined when the target is not a resolvable image.
@@ -755,13 +748,16 @@ function pictureForMention(token: string, context: MarkdownRenderContext): React
 }
 
 /**
- * A local image destination that resolved to no displayable URL, or an image
- * that failed to decode. Both stay visible: a silently missing picture is
- * indistinguishable from an answer that never had one, which is exactly the
- * report this placeholder answers. The authored destination is shown so the
- * path can be copied even when it cannot be rendered.
+ * A local image destination that resolved to no displayable URL, or an image that failed to
+ * decode. Both stay visible: a silently missing picture looks the same as an answer that
+ * never had one. The authored destination is shown so the path can be copied.
+ * `attempted` is the absolute path the resolver looked for. A relative destination is
+ * joined onto the Session workspace, and the join is where a mistake hides — only the
+ * joined path shows that `..\docs\a.png` landed outside the project.
  */
-export function UnavailableImage({ alt, destination, state }: { alt: string; destination: string; state: 'unresolved' | 'failed' }): ReactNode {
+export function UnavailableImage({ alt, destination, state, attempted }: { alt: string; destination: string; state: 'unresolved' | 'failed'; attempted?: string }): ReactNode {
+  // Only when it adds something: an absolute destination would just repeat the line above.
+  const extra = attempted !== undefined && attempted !== destination ? attempted : undefined
   return (
     <span className={css.imageUnavailable} data-markdown-image-unavailable={state} role="img" aria-label={alt || destination}>
       <span className={css.imageUnavailableGlyph} aria-hidden="true">🖼</span>
@@ -769,6 +765,9 @@ export function UnavailableImage({ alt, destination, state }: { alt: string; des
         <span>{state === 'failed' ? '图片加载失败' : '此图片无法在阅读页显示'}</span>
         {alt && <span className={css.imageUnavailableAlt}>{alt}</span>}
         {destination && <code className={css.imageUnavailablePath}>{destination}</code>}
+        {extra !== undefined && (
+          <span className={css.imageUnavailablePath} data-markdown-image-attempted>请求路径：{extra}</span>
+        )}
       </span>
     </span>
   )
