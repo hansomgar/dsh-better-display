@@ -827,7 +827,7 @@ function MarkdownImage({
   // itself lives in `MarkdownText`, so paging swaps the picture inside one dialog.
   return (
     <ImageThumb
-      src={src}
+      src={rescued ?? src}
       alt={alt}
       caption={destination || alt || '图片'}
       inline
