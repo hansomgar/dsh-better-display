@@ -34,7 +34,7 @@ export function OfficialTool({ official, block, toolName, cwd, openFile, fallbac
       openFile: openFile ?? (() => {}),
       loadImage: official.officialImageLoader,
       useDisclosure: useToolDisclosure,
-      inspect: () => official.openView('trajectory', block.callId),
+      inspect: () => official.openView('trajectory', { kind: 'tool-call', callId: block.callId }),
     }, { entryKey: toolName, hookContext: { callId: block.callId, assistant: undefined }, fallback })}
   </div>;
 }

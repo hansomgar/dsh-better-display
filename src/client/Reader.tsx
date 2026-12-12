@@ -1,5 +1,4 @@
 import type {} from '@deepseek-ai/dsh-session-turn-outline/types';
-import type {} from '@deepseek-ai/dsh-agent/types';
 import { Fragment, memo, useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { ChatConversationViewNode, ChatNode, ChatNodeKind, ChatNodeOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client';
@@ -10,7 +9,7 @@ import { AssistantNode } from './AssistantNode.js';
 import { ToolActivity, ToolMedia } from './ToolActivity.js';
 import { OfficialNode, OfficialTail } from './OfficialContent.js';
 import { chatNodeOwner } from './chat-node-owner.js';
-import { OFFICIAL_SEATS, readerGroupAction } from './official-slots.js';
+import { OFFICIAL_SEATS, readerGroupAction, useReaderPresentation } from './official-slots.js';
 import { preparingLabel, readerFlow } from './tool-activity.js';
 import { Disclosure, ProcessFragment, RetiringTurnContext, RetiringTurns, StatusText, useMotionAllowed, usePinnedSelection, useReadingScroll } from './motion.js';
 import { StreamMotionContext } from './streaming.js';
@@ -172,7 +171,13 @@ const ProcessNode = memo(function ProcessNode({ useChat, t, nodeKey, open, motio
       content = node.data.compaction ? <CompactionDivider data={node.data.compaction} /> : null;
     }
   }
-  else if (isNode(node, 'compaction')) content = <CompactionDivider data={node.data} />;
+  else if (isNode(node, 'compaction')) {
+    // 0.3.0 adds a progress state without counts; a run in progress shows its status text.
+    const data = node.data;
+    content = 'status' in data
+      ? <CompactionDivider data={{ summary: data.status === 'running' ? '正在压缩历史上下文…' : undefined }} />
+      : <CompactionDivider data={data} />;
+  }
   else if (isNode(node, 'command')) content = <JsonBlock label="命令记录" payload={node.data} truncatedLabel={truncatedJsonLabel} />;
   return content && <ProcessFragment open={open} motion={motion} onRead={onRead} returnFocusTo={returnFocusTo} nodeKey={nodeKey} framed>{content}</ProcessFragment>;
 });
@@ -202,7 +207,17 @@ const MainNode = memo(function MainNode({ useChat, nodeKey, boundary, pinned, pr
     if (official) {
       const turn = node.location.kind === 'turn' || node.location.kind === 'step' ? node.location.turn : undefined;
       const owner: ChatNodeOwnerProps & Pick<ReaderProps, 'sessionId'> = { ...chatNodeOwner(render, official), sessionId: render.sessionId };
-      const options = { hookContext: { turnData: turn?.data, disclosureReset, useGroupAction: readerGroupAction }, fallback };
+      const options = {
+        hookContext: {
+          turnData: turn?.data,
+          disclosureReset,
+          useGroupAction: readerGroupAction,
+          // Required by 0.3.0's ChatNodeHookContext. The reading view drives its own fold
+          // state, so the mirrored rows get one fixed, fully expanded policy.
+          usePresentation: useReaderPresentation
+        },
+        fallback
+      };
       rendered = node.kind === 'user'
         ? official.renderSlot(OFFICIAL_SEATS.nodes, { ...owner, node }, { ...options, entryKey: 'user' })
         : official.renderSlot(OFFICIAL_SEATS.nodes, { ...owner, node }, { ...options, entryKey: 'steering' });
@@ -249,7 +264,8 @@ const MainNode = memo(function MainNode({ useChat, nodeKey, boundary, pinned, pr
   // look like it handled a case that cannot occur.
   return <OfficialNode {...render} node={node} fallback={<div className={css.unknown} data-reader-anchor>
     <p>此记录类型暂未接入阅读页：{node.kind}</p>
-    {render.official && <button type="button" className={css.textButton} onClick={() => render.official!.openView('chat', node.key)}>在对话中查看</button>}
+    {/* 0.3.0 requires a focus object: this only switches views, and an unaccepted kind is ignored. */}
+    {render.official && <button type="button" className={css.textButton} onClick={() => render.official!.openView('chat', { kind: 'tool-call', callId: node.key })}>在对话中查看</button>}
     <JsonBlock label="查看原始记录" payload={node.data} truncatedLabel={truncatedJsonLabel} />
   </div>} />;
 });
@@ -476,7 +492,7 @@ const TurnGroup = memo(function TurnGroup({ group, motion, autoFold, pinnedKeys,
   const snapshot = props.useChat(snapshot => snapshot);
   const nodes = snapshot.nodes;
   const turn = group.turn === null ? undefined : snapshot.timeline.turns.get(group.turn);
-  const interaction = props.useSessionStatus(snapshot => snapshot.get(props.sessionId)?.pendingInteraction);
+  const interaction = props.useSessionStatus(snapshot => snapshot.get(props.sessionId));
   const sessionRunning = props.useSession(snapshot => snapshot.running);
   const boundary = useMemo(() => boundaryOf(turn), [turn]);
   const choiceKey = processChoiceKey(group.key, boundary);
@@ -650,7 +666,7 @@ export function Reader(props: ReaderProps) {
   const renderKeys = useMemo(() => visibleChatKeys({ order, nodes }), [order, nodes, rewindSignature]);
   const timeline = props.useChat(snapshot => snapshot.timeline);
   const running = props.useSession(snapshot => snapshot.running);
-  const pending = props.useSessionStatus(snapshot => snapshot.get(props.sessionId)?.pendingInteraction);
+  const pending = props.useSessionStatus(snapshot => snapshot.get(props.sessionId));
   const openError = props.useSession(snapshot => snapshot.openError);
   const loading = props.useSession(snapshot => snapshot.openState === 'loading');
   const hasMore = props.useSession(snapshot => snapshot.hasMore);

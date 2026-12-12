@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { memo } from 'react';
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots';
+import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/src/client/index.ts';
 import {
   acceptMirroredChatNode,
   mirrorOfficialSlot,
@@ -158,8 +158,9 @@ test('owner fileMentions is restored and cannot shadow the official assistant-st
   const trigger = (path: string) => ({ path });
   const loadImage = Object.assign(async () => ({ url: 'blob:x' }), { peek: () => undefined });
   const owner = chatNodeOwner({ cwd: '/work' }, {
-    openView: (view: string, callId?: string) => {
-      forwarded.push(`${view}:${callId}`);
+    // 0.3.0 passes a discriminated focus object instead of a bare id.
+    openView: (view: string, focus?: { kind: string; callId?: string; turn?: number; step?: number }) => {
+      forwarded.push(`${view}:${focus?.callId ?? `${focus?.turn}/${focus?.step}`}`);
     },
     officialImageLoader: loadImage,
     officialFileMentions: (tail, getFileTriggerProps) => {
@@ -176,6 +177,8 @@ test('owner fileMentions is restored and cannot shadow the official assistant-st
   assert.deepEqual(forwarded[0], [tail, trigger]);
   owner.inspectCall('call-1');
   assert.equal(forwarded[1], 'trajectory:call-1');
+  owner.inspectRequest(4, 2);
+  assert.equal(forwarded[2], 'trajectory:4/2');
   assert.equal(owner.loadImage, loadImage);
   stop();
 });

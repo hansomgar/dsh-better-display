@@ -1,6 +1,6 @@
 import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import type { Context } from '@deepseek-ai/cordis';
-import type { UseGroupAction } from '@deepseek-ai/dsh-client-ui-chat/client';
+import type { ChatPresentationPolicy, UseGroupAction, UsePresentation } from '@deepseek-ai/dsh-client-ui-chat/client';
 import type { SlotEntryDef, SlotMap, SlotSpec, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots';
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 
@@ -87,6 +87,28 @@ export function useReaderGroupAction(hidden: boolean, reveal: () => void): RefOb
 }
 
 export const readerGroupAction: UseGroupAction = useReaderGroupAction;
+
+/**
+ * The presentation policy handed to mirrored Chat rows.
+ *
+ * Harness 0.3.0 made `usePresentation` a required member of `ChatNodeHookContext`, but the
+ * reading view folds by its own rules and never consults the Chat view's live preference.
+ * One fixed, fully expanded policy keeps the mirrored user and steering rows from collapsing
+ * behind a control this view does not draw.
+ */
+export const READER_PRESENTATION: ChatPresentationPolicy = {
+  mode: 'detailed',
+  collapseTiming: 'completion',
+  foldedReplies: 'all',
+  foldCompletedTurns: false,
+  stepGrouping: 'none',
+  liveProcessDetail: true,
+  settledReasoningPreview: false,
+  programCallsOpen: true
+};
+
+/** The same policy as the selector hook the Host's rows expect. */
+export const useReaderPresentation: UsePresentation = selector => selector(READER_PRESENTATION);
 
 // Reader draws these rows itself. Everything else, including future kinds, is
 // mirrored so the official renderer still runs inside the reading view.

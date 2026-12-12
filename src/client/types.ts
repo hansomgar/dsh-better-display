@@ -5,6 +5,8 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@d
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client';
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type {} from '@deepseek-ai/dsh-client-ui-session/client';
+import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client';
+import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import type { createReaderStore } from './store.js';
 import type { OfficialSeat } from './official-slots.js';
 import type { OpenFileOptions, TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client';
@@ -82,6 +84,17 @@ export interface ReaderInjected {
   forkAt?: (seq: number) => void;
   /** Load session history through a target sequence number. */
   loadThrough?: (seq: unknown) => Promise<void>;
+  /**
+   * Selector hook over every Session's pending interaction.
+   *
+   * Harness 0.3.0 stopped injecting `useSessionStatus` into the slot props; the same map is
+   * now published as `uiSession.pendingInteractions`, and the plugin builds this hook from
+   * it so the reading view keeps the same call shape.
+   */
+  useSessionStatus: <S>(
+    selector: (snapshot: ReadonlyMap<SessionId, SessionPendingInteraction>) => S,
+    eq?: (a: S, b: S) => boolean
+  ) => S;
 }
 export type ReaderProps = PropsRuntime<'conversation.view'>
   & PropsLocale<'chat'>

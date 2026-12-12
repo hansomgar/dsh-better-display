@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 import { Reader } from './Reader.js';
 import { createReaderStore } from './store.js';
 import { installReaderEntry } from './entry.js';
+import { createSessionStatusHook, pendingInteractionsOf } from './session-status.js';
 import type { ClockLanes } from './turn-clock-lane.js';
 import { installBetterDisplaySettings } from './settings.js';
 import { fillComposerDom } from './mcp-app.js';
@@ -71,7 +72,7 @@ export type { DisplayCursor, DisplayText, DisplayTextKind, DisplayTextRequest, D
 export { McpAppFrame } from './McpAppFrame.js';
 export { TEXT_TRANSFORM_SERVICE, createTextTransformRegistry, originalAnswerText } from './text-transform.js';
 export const name = 'dsh-better-display-client';
-export const inject = ['slots', 'sessions', 'conversation', 'uiConversation', 'remote', 'remote.session', 'sidebarRight'];
+export const inject = ['slots', 'sessions', 'conversation', 'uiConversation', 'remote', 'remote.session', 'sidebarRight', 'uiSession'];
 
 // All CSS imports have injected their nodes before this module's body runs.
 ensureStyles();
@@ -114,6 +115,8 @@ export function apply(ctx: Context): void {
           const lanes = ctx.get('betterDisplayClockLanes') as ClockLanes | undefined
           return lanes?.get(sessionId)
         },
+        // 0.3.0 no longer injects this hook; it is rebuilt over the published map.
+        useSessionStatus: createSessionStatusHook(pendingInteractionsOf(ctx)),
         officialImageLoader: Object.assign(
           (attachment: ImageAttachmentRef) => ctx.uiConversation.imageUrl(sessionId, attachment),
           { peek: (attachment: ImageAttachmentRef) => ctx.uiConversation.peekImageUrl(sessionId, attachment) },

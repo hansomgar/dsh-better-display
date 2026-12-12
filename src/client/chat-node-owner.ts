@@ -28,7 +28,12 @@ export function chatNodeOwner(
     cwd: render.cwd,
     openFile: render.openFile ?? (() => {}),
     forkAt: render.forkAt ?? (() => {}),
-    inspectCall: (callId: string) => official.openView('trajectory', callId),
+    // 0.3.0 replaced the bare id with a discriminated focus object; the View ignores a focus
+    // kind it does not accept, so the address stays the same call.
+    inspectCall: (callId: string) => official.openView('trajectory', { kind: 'tool-call', callId }),
+    // New in 0.3.0 and required on the owner: the same inspector, addressed by request.
+    inspectRequest: (turn: number, step: number) =>
+      official.openView('trajectory', { kind: 'request', turn, step }),
     loadImage: official.officialImageLoader,
     fileMentions: (tail: TurnTailOwnerProps, getFileTriggerProps?: (path: string) => unknown) =>
       official.officialFileMentions(tail, getFileTriggerProps)
