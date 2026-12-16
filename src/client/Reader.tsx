@@ -881,7 +881,8 @@ export function Reader(props: ReaderProps) {
   // ChatView publishes data-chat-flow="" on its column; skins hide [data-composer-seat]
   // without it (or when tab 1 is not 对话). Reader.module.css restores it only under this root.
   return <MarkdownDelegateProvider openFile={props.officialPreviewFile}>
-    <StreamMotionContext.Provider value={streamMotion}><ReaderLaneScope><SessionPanelAside renderSlot={props.renderSlot} /><div ref={root} className={css.root} data-reader-build="0.3.4" data-dsh-better-display="0.3.4" data-reader-wait-clock-version="input-v1" data-reader-wait-start={waitAnchor.time ?? undefined} data-motion={motion ? 'on' : 'off'} data-reader-glass={frostedGlass || undefined} data-reader-auto-fold={autoFold ? 'on' : 'off'}>
+    <StreamMotionContext.Provider value={streamMotion}><ReaderLaneScope><div ref={root} className={css.root} data-reader-build="0.3.4" data-dsh-better-display="0.3.4" data-reader-wait-clock-version="input-v1" data-reader-wait-start={waitAnchor.time ?? undefined} data-motion={motion ? 'on' : 'off'} data-reader-glass={frostedGlass || undefined} data-reader-auto-fold={autoFold ? 'on' : 'off'}>
+    <SessionPanelAside renderSlot={props.renderSlot} />
     <TimelineRail items={timelineItems} activeTurn={activeTurn} busyTurn={busyTurn} onNavigate={onNavigateTurn} />
     <div className={css.column} data-chat-flow="" tabIndex={-1}>
       <StickyLane kind="toolbar" className={css.toolbar}>

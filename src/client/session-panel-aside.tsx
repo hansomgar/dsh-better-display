@@ -7,10 +7,12 @@
  * subagents, background work, environment — open here, and the shared dock probe makes
  * the header toggle available again.
  *
- * The layer mirrors ChatView's `.asideSlot`: a zero-height sticky layer at the top of the
- * view that spans the scrollport (including the end padding the Conversation body reserves)
- * and publishes `--dsh-chat-aside-gutter`. The panel's own stylesheet then decides whether
- * it docks beside the transcript or floats over it, exactly as in the Chat view.
+ * The layer sits inside the reader root, sticky just below the toolbar lane, so the reader
+ * toolbar and the panel never paint over each other. It mirrors ChatView's `.asideSlot`
+ * horizontally: zero height, spanning the scrollport including the end padding the
+ * Conversation body reserves, publishing `--dsh-chat-aside-gutter`. The panel's own
+ * stylesheet then decides whether it docks beside the transcript or floats over it, exactly
+ * as in the Chat view.
  *
  * @module
  */
