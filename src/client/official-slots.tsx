@@ -21,6 +21,10 @@ export const OFFICIAL_SLOTS = {
   nodes: 'conversation.chat.node',
   messageImages: 'conversation.chat.message.images',
   userImages: 'conversation.chat.user.images',
+  // The Session panel's only mount point. Mirroring it lets the reading view host the
+  // Host's panel (subagents, background work, environment) the same way Chat does, which
+  // also makes the header toggle available while this view is the active one.
+  aside: 'conversation.chat.aside',
 } as const;
 export type OfficialFamily = keyof typeof OFFICIAL_SLOTS;
 export const OFFICIAL_SEATS = {
@@ -30,6 +34,7 @@ export const OFFICIAL_SEATS = {
   nodes: 'dsh-better-display.official.nodes/conversation.chat.node',
   messageImages: 'dsh-better-display.official.messageImages/conversation.chat.message.images',
   userImages: 'dsh-better-display.official.userImages/conversation.chat.user.images',
+  aside: 'dsh-better-display.official.aside/conversation.chat.aside',
 } as const;
 export type OfficialSeat = typeof OFFICIAL_SEATS[OfficialFamily];
 export const officialSeat = (family: OfficialFamily, source: string = OFFICIAL_SLOTS[family]) =>
@@ -57,6 +62,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     'dsh-better-display.official.nodes/conversation.chat.node': SlotMap['conversation.chat.node'];
     'dsh-better-display.official.messageImages/conversation.chat.message.images': SlotMap['conversation.chat.message.images'];
     'dsh-better-display.official.userImages/conversation.chat.user.images': SlotMap['conversation.chat.user.images'];
+    'dsh-better-display.official.aside/conversation.chat.aside': SlotMap['conversation.chat.aside'];
   }
 }
 
@@ -139,6 +145,7 @@ const EXPECTED: Record<OfficialFamily, Spec> = {
   nodes: { kind: 'keyed', scope: 'session' },
   messageImages: { kind: 'single', scope: 'session' },
   userImages: { kind: 'single', scope: 'session' },
+  aside: { kind: 'single', scope: 'session' },
 };
 
 /**

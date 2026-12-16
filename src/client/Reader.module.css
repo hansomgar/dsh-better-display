@@ -18,6 +18,30 @@
      that underlay, so the stock theme does not change. */
   --reader-lane-plate: linear-gradient(var(--dsw-alias-bg-base), var(--dsw-alias-bg-base)), linear-gradient(var(--dsw-alias-bg-layer-1, transparent), var(--dsw-alias-bg-layer-1, transparent));
 }
+/* Session panel layer, mirroring ChatView's .asideSlot: a zero-height sticky layer at the
+   top of the view that spans the scrollport including its end padding and publishes
+   --dsh-chat-aside-gutter. The Host's Session panel then docks beside the transcript or
+   floats over it exactly as it does in the Chat view. */
+.sessionPanelAside {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  flex: none;
+  height: 0;
+  margin-inline-end: calc(-1 * var(--dsh-chat-end-inset, 0px));
+  pointer-events: none;
+  container-type: inline-size;
+  --dsh-chat-aside-gutter: calc(
+    var(--dsh-chat-end-inset, 0px)
+    + max(0px, (100% - var(--dsh-chat-end-inset, 0px) - var(--dsh-chat-content-width, 100%)) / 2)
+  );
+}
+
+/* The panel animates its own entrance/exit; its dock probe carries the moving mark, and
+   the layer's end margin follows the scrollport padding over the same timing. */
+.sessionPanelAside:has([data-session-panel-moving]) {
+  transition: margin-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
 .column { max-width: var(--dsh-chat-content-width, 748px); width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 /* The column is only a programmatic focus-restore target (tabIndex -1), never a
    Tab stop, so it must not draw a ring around the whole transcript. */

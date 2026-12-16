@@ -10,6 +10,7 @@ import { ToolActivity, ToolMedia } from './ToolActivity.js';
 import { OfficialNode, OfficialTail } from './OfficialContent.js';
 import { chatNodeOwner } from './chat-node-owner.js';
 import { OFFICIAL_SEATS, readerGroupAction, useReaderPresentation } from './official-slots.js';
+import { SessionPanelAside } from './session-panel-aside.js';
 import { preparingLabel, readerFlow } from './tool-activity.js';
 import { Disclosure, ProcessFragment, RetiringTurnContext, RetiringTurns, StatusText, useMotionAllowed, usePinnedSelection, useReadingScroll } from './motion.js';
 import { StreamMotionContext } from './streaming.js';
@@ -877,13 +878,10 @@ export function Reader(props: ReaderProps) {
     }
   }, [lastKey, lastNode?.kind, lastSubmissionId, scroll]);
 
-  // ChatView publishes data-chat-flow="" on its column. Skins treat a
-  // scrollport without that hook as inspect-only and hide [data-composer-seat].
-  // dsh-claude-style 0.19.x also hides the host seat whenever the first tab
-  // is not 对话. Reader.module.css restores that seat only while this root
-  // (data-dsh-better-display) is mounted.
+  // ChatView publishes data-chat-flow="" on its column; skins hide [data-composer-seat]
+  // without it (or when tab 1 is not 对话). Reader.module.css restores it only under this root.
   return <MarkdownDelegateProvider openFile={props.officialPreviewFile}>
-    <StreamMotionContext.Provider value={streamMotion}><ReaderLaneScope><div ref={root} className={css.root} data-reader-build="0.3.4" data-dsh-better-display="0.3.4" data-reader-wait-clock-version="input-v1" data-reader-wait-start={waitAnchor.time ?? undefined} data-motion={motion ? 'on' : 'off'} data-reader-glass={frostedGlass || undefined} data-reader-auto-fold={autoFold ? 'on' : 'off'}>
+    <StreamMotionContext.Provider value={streamMotion}><ReaderLaneScope><SessionPanelAside renderSlot={props.renderSlot} /><div ref={root} className={css.root} data-reader-build="0.3.4" data-dsh-better-display="0.3.4" data-reader-wait-clock-version="input-v1" data-reader-wait-start={waitAnchor.time ?? undefined} data-motion={motion ? 'on' : 'off'} data-reader-glass={frostedGlass || undefined} data-reader-auto-fold={autoFold ? 'on' : 'off'}>
     <TimelineRail items={timelineItems} activeTurn={activeTurn} busyTurn={busyTurn} onNavigate={onNavigateTurn} />
     <div className={css.column} data-chat-flow="" tabIndex={-1}>
       <StickyLane kind="toolbar" className={css.toolbar}>
