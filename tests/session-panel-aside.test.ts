@@ -10,9 +10,10 @@ import {
 
 const root = resolve(import.meta.dirname, '..');
 const readerSource = readFileSync(resolve(root, 'src/client/Reader.tsx'), 'utf8');
+const asideSource = readFileSync(resolve(root, 'src/client/session-panel-aside.tsx'), 'utf8');
 const css = readFileSync(resolve(root, 'src/client/Reader.module.css'), 'utf8');
 
-test('the Chat beside slot is mirrored as a reader seat', () => {
+test('the Chat aside slot is mirrored as a reader seat', () => {
   assert.equal(OFFICIAL_SLOTS.aside, 'conversation.chat.aside');
   assert.equal(OFFICIAL_SEATS.aside, 'dsh-better-display.official.aside/conversation.chat.aside');
   // Reader declares every mirror as a child of its conversation.view registration; a missing
@@ -21,25 +22,27 @@ test('the Chat beside slot is mirrored as a reader seat', () => {
   assert.ok(OFFICIAL_SEATS.aside in children);
 });
 
-test('the Session panel layer renders inside the reader root and below the toolbar', () => {
+test('the Session panel layer is a sibling of the reader root at the top of the view', () => {
   const rootTag = readerSource.indexOf('ref={root} className={css.root}');
   const aside = readerSource.indexOf('<SessionPanelAside');
-  const rail = readerSource.indexOf('<TimelineRail');
-  assert.ok(rootTag > 0 && aside > 0 && rail > 0, 'markers exist');
-  // Inside the root so the layer inherits --reader-toolbar-height; before the rail/column
-  // so its zero-height sticky box sits at the top of the flow with no layout gap.
-  assert.ok(aside > rootTag, 'inside the reader root');
-  assert.ok(aside < rail, 'before the timeline rail and column');
+  assert.ok(rootTag > 0 && aside > 0, 'markers exist');
+  // Sibling before the root: a flex child of the view area at the view's top, so its sticky
+  // top:0 layer sits at the scrollport top (not shifted down under the sticky toolbar).
+  assert.ok(aside < rootTag, 'before the reader root');
 });
 
-test('the panel layer stays above the toolbar band and is offset below it', () => {
-  const block = /\.sessionPanelAside\s*\{([^}]*)\}/u.exec(css)?.[1] ?? '';
-  assert.match(block, /position:\s*sticky/u);
-  const zIndex = /z-index:\s*(\d+)/u.exec(block);
-  assert.ok(zIndex !== null && Number(zIndex[1]) > 7, 'above the toolbar z-index 7');
-  const top = /top:\s*calc\(([^;]*)\)/u.exec(block);
-  assert.ok(top !== null, 'sticky top is an offset');
-  assert.match(top[1], /--reader-toolbar-height/u);
-  assert.match(top[1], /--reader-root-pad-top/u);
-  assert.match(css, /--reader-root-pad-top:\s*16px/u);
+test('the panel layer paints above every reader lane at the top of the view', () => {
+  // Inline geometry is the source of truth: it survives the Host serving a cached stylesheet
+  // across a hot-replaced JS module, and it keeps the z-index above the reading lanes.
+  assert.match(asideSource, /position:\s*'sticky'/u);
+  assert.match(asideSource, /top:\s*0,/u, 'pinned to the top of the scrollport, like ChatView asideSlot');
+  const zIndex = /zIndex:\s*(\d+)/u.exec(asideSource);
+  assert.ok(zIndex !== null, 'explicit z-index');
+  // Toolbar lane is 7 and the jump dock 8; the panel must clear both so the sticky reading
+  // toolbar can never paint over it.
+  assert.ok(Number(zIndex[1]) > 8, `z-index ${zIndex[1]} is above every reader lane`);
+  assert.match(asideSource, /'--dsh-chat-aside-gutter':\s*'calc\(/u);
+  assert.match(asideSource, /containerType:\s*'inline-size'/u);
+  // The only rule left in CSS is the probe-driven transition.
+  assert.match(css, /\.sessionPanelAside:has\(\[data-session-panel-moving\]\)/u);
 });

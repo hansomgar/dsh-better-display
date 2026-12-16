@@ -3,8 +3,7 @@
   font-family: inherit;
   font-size: 16px;
   line-height: 28px;
-  --reader-root-pad-top: 16px;
-  padding: var(--reader-root-pad-top) calc(var(--dsh-composer-side-clearance, 16px) + 16px) 24px;
+  padding: 16px calc(var(--dsh-composer-side-clearance, 16px) + 16px) 24px;
   min-width: 0;
   flex: 0 0 auto;
   overflow-anchor: auto;
@@ -19,29 +18,10 @@
      that underlay, so the stock theme does not change. */
   --reader-lane-plate: linear-gradient(var(--dsw-alias-bg-base), var(--dsw-alias-bg-base)), linear-gradient(var(--dsw-alias-bg-layer-1, transparent), var(--dsw-alias-bg-layer-1, transparent));
 }
-/* Session panel layer. It lives inside .root so it inherits the published toolbar height and
-   sticks just below the toolbar lane (which is z-index 7), so neither paints over the other.
-   It spans the scrollport horizontally, including the Conversation body's end padding, and
-   publishes the --dsh-chat-aside-gutter the Host's Session panel measures for its dock. */
-.sessionPanelAside {
-  position: sticky;
-  /* The toolbar is sticky at the scrollport's top 0 but starts below the root's top padding;
-     sitting below both keeps the panel clear of the toolbar at rest and while scrolled. */
-  top: calc(var(--reader-toolbar-height, var(--reader-lane-block, 40px)) + var(--reader-root-pad-top, 16px));
-  z-index: 9;
-  height: 0;
-  margin-inline-start: calc(-1 * (var(--dsh-composer-side-clearance, 16px) + 16px));
-  margin-inline-end: calc(-1 * (var(--dsh-composer-side-clearance, 16px) + 16px) - var(--dsh-chat-end-inset, 0px));
-  pointer-events: none;
-  container-type: inline-size;
-  --dsh-chat-aside-gutter: calc(
-    var(--dsh-chat-end-inset, 0px)
-    + max(0px, (100% - var(--dsh-chat-end-inset, 0px) - var(--dsh-chat-content-width, 100%)) / 2)
-  );
-}
-
-/* The panel animates its own entrance/exit; its dock probe carries the moving mark, and
-   the layer's end margin follows the scrollport padding over the same timing. */
+/* Session panel layer geometry lives inline in session-panel-aside.tsx: its z-index has to
+   beat every reader lane (toolbar 7, jump dock 8) so the sticky reading toolbar never paints
+   over the panel, and an inline rule survives the Host serving a cached stylesheet across a
+   hot-replaced JS module. Only the probe-driven transition stays in CSS. */
 .sessionPanelAside:has([data-session-panel-moving]) {
   transition: margin-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
 }
