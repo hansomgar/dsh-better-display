@@ -1,6 +1,6 @@
 {
   "name": "dsh-better-display",
-  "version": "0.14.4",
+  "version": "0.14.5",
   "description": "A calmer reading view for DeepSeek Harness: native process details, live reasoning, and clean final answers.",
   "type": "module",
   "license": "MIT",
@@ -144,6 +144,7 @@
     "@vitest/coverage-v8": "5.1.0",
     "eslint": "^10.13.0",
     "husky": "^9.1.7",
+    "immer": "^10.2.0",
     "jscpd": "^5.4.1",
     "knip": "^6.44.2",
     "lightningcss": "^1.33.0",
@@ -157,7 +158,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0",
     "vite": "^8.3.8",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "zustand": "~4.5.7"
   },
   "dependencies": {
     "clsx": "^2.0.0",

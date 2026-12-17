@@ -1,4 +1,5 @@
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ToolCallBlock, ToolResultNode } from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type { DiffHunk, ReadBlockLine, SearchFileGroup } from '@deepseek-ai/dsh-client-ui-primitives';
 import { DiffBlock, DisclosureRow, JsonTree, ReadBlock, SearchBlock, TerminalBlock, WebBlock,
@@ -266,11 +267,35 @@ export const ToolActivity = memo(function ToolActivityView({ entry, motion, turn
   && previous.onRead === next.onRead && previous.renderSlotChain === next.renderSlotChain && previous.loadImage === next.loadImage && previous.fillComposer === next.fillComposer
   && previous.official === next.official && previous.cwd === next.cwd && previous.openFile === next.openFile);
 
-/** Rich media (images, MCP widgets) rendered outside the folded tool ledger. */
+/**
+ * Rich media (images, MCP widgets) rendered outside the folded tool ledger.
+ *
+ * A programmatic tool call already carries the pictures its child calls inspected in the
+ * parent result (`cua_run_code` is the observed case: the root content repeats the `cua`
+ * subcall's image), and the subcall keeps its own copy. Walking the whole call tree would
+ * therefore draw every picture twice. `seen` dedupes by attachment identity across one
+ * tree: the first place a picture appears wins, and a later duplicate is skipped.
+ */
 export function ToolMedia({ block, depth = 0, ...render }: BlockRenderProps & { block: ToolCallBlock; depth?: number }) {
+  return renderToolMedia(block, render, depth, new Set());
+}
+
+function renderToolMedia(
+  block: ToolCallBlock,
+  render: BlockRenderProps,
+  depth: number,
+  seen: Set<string>
+): ReactNode {
   if (depth > 6) return null;
   const settled = 'kind' in block;
   const visible = settled ? contentBlocks(block.content).filter(item => item.kind === 'image' || item.kind === 'other') : [];
+  const fresh = visible.filter(item => {
+    if (item.kind !== 'image') return true;
+    const id = item.attachment.attachmentId;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
   // The call's arguments name the file a returned picture came from, and they are the
   // only carrier of a full path: the attachment's own name is stripped of it.
   const path = pathFromToolArgs({
@@ -278,7 +303,7 @@ export function ToolMedia({ block, depth = 0, ...render }: BlockRenderProps & { 
     argsRaw: (block as { call?: { argsRaw?: string } | null }).call?.argsRaw
   });
   return <>
-    {visible.length > 0 && <ToolPathContext.Provider value={path}><Blocks {...render} blocks={visible} source="tool" /></ToolPathContext.Provider>}
-    {block.subCalls.map(child => <ToolMedia key={child.callId} {...render} block={child} depth={depth + 1} />)}
+    {fresh.length > 0 && <ToolPathContext.Provider value={path}><Blocks {...render} blocks={fresh} source="tool" /></ToolPathContext.Provider>}
+    {block.subCalls.map(child => <Fragment key={child.callId}>{renderToolMedia(child, render, depth + 1, seen)}</Fragment>)}
   </>;
 }

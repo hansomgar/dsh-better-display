@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.5 — 2026-12-17
+
+- **A tool picture that a programmatic call repeats renders once.** `cua_run_code` (and any
+  PTC runner) puts the pictures its inspected subcalls produced into the parent result,
+  while each subcall keeps its own copy. `ToolMedia` walked the whole call tree, so every
+  screenshot appeared twice — the reading view drew two identical images where the native
+  view drew one. It now dedupes by attachment id across one tree: the first occurrence
+  wins, and a subcall picture the parent did not repeat still renders.
+- Rendering tests cover the repeated-parent, distinct-child and twin-subcall cases;
+  `zustand` and `immer` are devDependencies so the store-backed tool row loads under
+  `react-dom/server`.
+
 ## 0.14.4 — 2026-12-17
 
 - **A mirrored official component is resolved at render time.** `mirrorOfficialSlot` used
