@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.2 — 2026-12-17
+
+- **The Session panel paints on the top layer in the reading view.** Its mirrored aside
+  layer carries an inline `position: sticky; top: 0; z-index: 20`, above every reader lane
+  (toolbar 7, jump dock 8), so the sticky reading toolbar can no longer cover the panel.
+  The geometry is inline because the Host serves a plugin stylesheet from startup: a
+  hot-replaced JS module would otherwise keep the old stacking until a full restart.
+- **Prepared as a listed fork.** The README install targets now point at
+  `github:hansomgar/dsh-better-display`, the package repository metadata names this fork,
+  and `engines.dsh` still covers Harness 0.2.1, 0.2.2 and 0.3.x. The repo carries the
+  `dsh-plugin` topic the catalog requires.
+
 ## 0.14.1 — 2026-11-23
 
 The reading view carries this fork's own work on top of upstream 0.4.0. Everything

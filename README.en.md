@@ -2,6 +2,8 @@
 
 [中文](./README.md)
 
+> **This repository is the fork maintained by `hansomgar`**, based on upstream [aa2246740/dsh-better-display](https://github.com/aa2246740/dsh-better-display) (MIT). It adds a turn clock, grouped image viewing, the Host Session panel (subagents / background jobs / context) inside the reading view, and image path diagnostics, and supports Harness `0.3.x`. Install from this repository; the upstream listing is unaffected.
+
 ## Install
 
 ### DSH Studio desktop app (recommended)
@@ -9,15 +11,15 @@
 Open **Settings → Plugins → Add plugin** and enter this in “Package name or address”:
 
 ```text
-github:aa2246740/dsh-better-display#v0.3.12
+github:hansomgar/dsh-better-display
 ```
 
-The desktop plugin manager owns the Desktop profile and its bundled package manager. This branch is `0.14.1`, built for Harness `0.2.2-rc.5` while keeping the 0.2.1 line: `engines.dsh` is `>=0.2.1-rc.1 <0.2.2-0 || >=0.2.2-rc.5 <0.2.3-0`. It carries upstream 0.4.0 plus this fork's own reading-view work (turn clock, picture viewer, per-turn paging, picture rendering for file links). `lib/` is built and distributed with the repo; normal use needs no clone, build, or DSHX installation. Follow the app if it asks you to reload or reopen after installation.
+The desktop plugin manager owns the Desktop profile and its bundled package manager. This version is `0.14.2` and `engines.dsh` is `>=0.2.1-rc.1 <0.2.2-0 || >=0.2.2-rc.5 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`, covering Harness 0.2.1, 0.2.2 and 0.3.x. `lib/` is built and distributed with the repo; normal use needs no clone, build, or DSHX installation. Follow the app if it asks you to reload or reopen after installation.
 
 ### Web CLI
 
 ```sh
-dsh plugin --profile web add github:aa2246740/dsh-better-display#v0.3.12
+dsh plugin --profile web add github:hansomgar/dsh-better-display
 ```
 
 This official CLI command writes only the `web` profile; it cannot modify the Desktop App profile. **pnpm** must be on PATH. For an already-running Web Host, reopen that Host once and reload the page because bundles are read at boot.

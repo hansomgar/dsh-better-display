@@ -169,10 +169,10 @@ test('compiled host entry loads in Node without a TypeScript loader', () => {
   assert.equal(result.status, 0, result.stderr || String(result.error ?? 'host entry did not load'));
 });
 
-test('README leads with the official stock one-liner and names pnpm', () => {
+test('README leads with this fork install one-liner and names pnpm', () => {
   for (const name of ['README.md', 'README.en.md']) {
     const text = readFileSync(resolve(root, name), 'utf8');
-    assert.match(text, /dsh plugin --profile web add github:aa2246740\/dsh-better-display/);
+    assert.match(text, /dsh plugin --profile web add github:hansomgar\/dsh-better-display/);
     assert.match(text, /pnpm/);
     assert.doesNotMatch(text, /activate-new-client/);
     assert.doesNotMatch(text, /my-plugins/);

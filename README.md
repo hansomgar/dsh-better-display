@@ -2,6 +2,8 @@
 
 [English](./README.en.md)
 
+> **本仓库是 `hansomgar` 维护的分叉版本**，基于上游 [aa2246740/dsh-better-display](https://github.com/aa2246740/dsh-better-display)（MIT）。本分叉在上游基础上加入：回合时钟、图片分组查看、阅读页内的宿主会话面板（子智能体 / 后台任务 / 上下文）、图片路径诊断，并支持 Harness `0.3.x`。安装请使用本仓库地址；上游的插件条目不受影响。
+
 ## 安装
 
 ### DSH Studio 桌面 App（推荐）
@@ -9,15 +11,15 @@
 打开 **设置 → 插件 → 添加插件**，在“包名或地址”中输入：
 
 ```text
-github:aa2246740/dsh-better-display#v0.3.12
+github:hansomgar/dsh-better-display
 ```
 
-桌面端的插件管理器负责 Desktop profile 和其内置包管理器。本分支版本 `0.14.1` 面向 Harness `0.2.2-rc.5`，同时保留 0.2.1 兼容：`engines.dsh` 是 `>=0.2.1-rc.1 <0.2.2-0 || >=0.2.2-rc.5 <0.2.3-0`。它在 upstream 0.4.0 的基础上加上了本分支自己的阅读视图功能（回合时钟、图片查看器、按轮翻页、图片链接渲染）。`lib/` 已编译好并随仓库分发；普通使用不需要 clone、构建或安装 DSHX。若应用在安装完成后提示刷新或重新打开，请按提示完成。
+桌面端的插件管理器负责 Desktop profile 和其内置包管理器。本仓库版本 `0.14.2`，`engines.dsh` 为 `>=0.2.1-rc.1 <0.2.2-0 || >=0.2.2-rc.5 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`，覆盖 Harness 0.2.1、0.2.2 与 0.3.x。`lib/` 已编译好并随仓库分发；普通使用不需要 clone、构建或安装 DSHX。若应用在安装完成后提示刷新或重新打开，请按提示完成。
 
 ### Web CLI
 
 ```sh
-dsh plugin --profile web add github:aa2246740/dsh-better-display#v0.3.12
+dsh plugin --profile web add github:hansomgar/dsh-better-display
 ```
 
 这条官方 CLI 命令只写入 `web` profile，不能修改 Desktop App 的 profile。本机 PATH 上需要有 **pnpm**。对于已经运行的 Web Host，请重新打开该 Host 一次，再刷新网页；插件 bundle 会在启动时读取。
