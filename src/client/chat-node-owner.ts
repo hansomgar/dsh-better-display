@@ -2,6 +2,7 @@ import type {
   ChatNodeOwnerProps,
   TurnTailOwnerProps
 } from '@deepseek-ai/dsh-client-ui-chat/client';
+import { callStringOpenView } from './conversation-view.js';
 import type { BlockRenderProps } from './types.js';
 
 /**
@@ -16,24 +17,27 @@ import type { BlockRenderProps } from './types.js';
  * the host. Restoring the owner prop keeps a 0.2.1 renderer from throwing,
  * and the optional second argument is forwarded so a 0.2.2 context menu still
  * reaches `forClosing`.
+ *
+ * 0.3 `openView` accepts only `{ kind: 'tool-call' | 'request' }` and ignores a bare string.
+ * `inspectCall` exists on 0.2.1, 0.2.2, and 0.3, so the Host's own inspector is preferred;
+ * the string `openView('trajectory', id)` stays as the fallback for a host without it.
+ * `inspectRequest` is required on 0.3 and absent on 0.2.
  */
 export function chatNodeOwner(
   render: Pick<BlockRenderProps, 'cwd' | 'openFile' | 'forkAt'>,
   official: Pick<
     NonNullable<BlockRenderProps['official']>,
-    'openView' | 'officialImageLoader' | 'officialFileMentions'
+    'openView' | 'inspectCall' | 'inspectRequest' | 'officialImageLoader' | 'officialFileMentions'
   >
 ): ChatNodeOwnerProps {
   const owner = {
     cwd: render.cwd,
     openFile: render.openFile ?? (() => {}),
     forkAt: render.forkAt ?? (() => {}),
-    // 0.3.0 replaced the bare id with a discriminated focus object; the View ignores a focus
-    // kind it does not accept, so the address stays the same call.
-    inspectCall: (callId: string) => official.openView('trajectory', { kind: 'tool-call', callId }),
-    // New in 0.3.0 and required on the owner: the same inspector, addressed by request.
-    inspectRequest: (turn: number, step: number) =>
-      official.openView('trajectory', { kind: 'request', turn, step }),
+    inspectCall: official.inspectCall ?? ((callId: string) => {
+      callStringOpenView(official.openView, 'trajectory', callId);
+    }),
+    inspectRequest: official.inspectRequest,
     loadImage: official.officialImageLoader,
     fileMentions: (tail: TurnTailOwnerProps, getFileTriggerProps?: (path: string) => unknown) =>
       official.officialFileMentions(tail, getFileTriggerProps)

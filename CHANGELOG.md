@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.14.3 — 2026-12-17
+
+Merges the parts of upstream 0.4.2 that are a better fix than this fork's own 0.3 work,
+and makes the supported Harness range open-ended.
+
+- **`useSessionStatus` comes from the Host again.** 0.3 moved the hook into
+  `@deepseek-ai/dsh-client-ui-session-status`, which publishes it as a root slot prop; the
+  fork had rebuilt it over `uiSession.pendingInteractions`, which is 0.3-only. The call
+  sites are back to the 0.2 shape (`?.pendingInteraction`), so pending interactions work on
+  0.2 and 0.3 with no private service read.
+- **Inspectors use the Host's own `inspectCall` / `inspectRequest`** when published, with
+  the 0.2 string `openView` as the fallback, instead of wrapping `openView` in a focus
+  object.
+- **「在对话中查看」 actually switches views.** The dock now binds the shell's
+  `actions.setView` (`conversation-view.ts`), so the button selects the Chat view instead
+  of relying on a focus kind that view may ignore.
+- **Compaction progress is rendered.** 0.3's progress shape shows running, interrupted, or
+  ended/error instead of an empty row.
+- **Harness ranges are lower-bound only.** `engines.dsh` and the `@deepseek-ai/dsh-*`
+  peers are `>=0.2.1-rc.1`; the upper bounds are gone, so a future Host update does not
+  need a plugin release first. React's peer widens to `^18.2.0 || ^19.3.1` because the 0.3
+  Host runs React 19.
+- **Compat baseline advances** to Harness `0.3.0-rc.1` (tag `dsh-v0.3.0-rc.1`) in
+  `compat/harness.json`, with the `client/` source paths the 0.3 tree uses.
+- The attachment contract forgets its learned form on `connection/reset`, and the unit
+  tests load `SlotCore` from the client bundle's module loader as the Host does.
+
 ## 0.14.2 — 2026-12-17
 
 - **The Session panel paints on the top layer in the reading view.** Its mirrored aside

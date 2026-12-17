@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ConversationStore } from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type { PropsRuntime, PropsStore, StoreDecl } from '@deepseek-ai/dsh-client-ui-slots';
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
+import { bindConversationView } from './conversation-view.js';
 import { ReaderEntryPolicy, readerEntryRequested } from './entry-policy.js';
 import { TurnClock } from './TurnClock.js';
 import {
@@ -24,8 +25,11 @@ function isConversationStore(store: StoreDecl | undefined): store is Conversatio
 type EntryProps = PropsRuntime<'conversation.input.dock'> &
   PropsStore<ConversationStore> & { policy: ReaderEntryPolicy };
 
-function ReaderEntry({ useStore, actions, policy }: EntryProps) {
+function ReaderEntry({ useStore, actions, policy, sessionId }: EntryProps) {
   const view = useStore(state => state.view);
+  // The reading view cannot create this store itself; the dock's instance is the one the
+  // shell follows, so remember its writer for the "open in chat" action.
+  useLayoutEffect(() => bindConversationView(sessionId, next => { actions.setView(next); }), [sessionId, actions]);
   useLayoutEffect(() => {
     const next = policy.select(view);
     if (next) actions.setView(next);

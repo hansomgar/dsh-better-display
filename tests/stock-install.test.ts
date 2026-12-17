@@ -20,59 +20,48 @@ const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
   engines?: { dsh?: string };
 };
 
-// Three Harness lines are supported: 0.2.1 (rc.1 onward, including stable 0.2.1), 0.2.2
-// from rc.5 (including stable 0.2.2), and 0.3 from rc.1. The `-0` bounds keep
-// 0.2.2-rc.1..rc.4, every 0.2.3 prerelease, and every 0.4 prerelease out. The Host's
+// The Harness range is a lower bound only: every release at or above `0.2.1-rc.1` is
+// accepted, so a future Host update does not need a plugin release first. The Host's
 // installer evaluates `engines.dsh` with `includePrerelease: true`
-// (packages/boot/app-boot/src/plugin-compatibility.ts), so the assertions run under both
-// npm's and the Host's semver semantics.
-const HARNESS_PEER =
-  '>=0.2.1-rc.1 <0.2.2-0 || >=0.2.2-rc.5 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0';
+// (packages/boot/app-boot/src/plugin-compatibility.ts), which is the semantics asserted
+// here; npm's default prerelease rule is not the gate for a DSH plugin.
+const HARNESS_PEER = '>=0.2.1-rc.1';
 
 const ACCEPTED = [
   '0.2.1-rc.1',
-  '0.2.1-rc.5',
   '0.2.1',
-  '0.2.2-rc.5',
-  '0.2.2-rc.6',
-  '0.2.2',
-  '0.3.0-rc.1',
-  '0.3.0',
-  '0.3.1'
-];
-const REJECTED = [
-  '0.2.1-alpha.1',
-  '0.2.0-rc.2',
-  '0.2.0',
-  '0.1.7-rc.2',
-  '0.2.2-alpha.3',
   '0.2.2-rc.1',
-  '0.2.2-rc.4',
+  '0.2.2-rc.5',
+  '0.2.2',
   '0.2.3-rc.1',
   '0.2.3',
-  '0.4.0-rc.1'
+  '0.3.0-rc.1',
+  '0.3.0',
+  '0.3.1',
+  '0.4.0-rc.1',
+  '0.4.0',
+  '0.5.0'
 ];
+const REJECTED = ['0.2.1-alpha.1', '0.2.0-rc.2', '0.2.0', '0.1.7-rc.2'];
 
-test('Harness peer range accepts the 0.2.1 line, 0.2.2 from rc.5, and 0.3 from rc.1 under npm and Host semver', () => {
+test('Harness peer range is a lower bound only, so every Host at or above 0.2.1-rc.1 is accepted', () => {
   const peers = Object.entries(pkg.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'));
   assert.ok(peers.length >= 12);
   const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { engines?: { dsh?: string } };
   const ranges: [string, string | undefined][] = [...peers, ['engines.dsh', manifest.engines?.dsh]];
   for (const [name, range] of ranges) {
     assert.equal(range, HARNESS_PEER, name);
-    for (const includePrerelease of [false, true]) {
-      for (const version of ACCEPTED) assert.equal(semver.satisfies(version, range!, { includePrerelease }), true, `${name} ${version}`);
-      for (const version of REJECTED) assert.equal(semver.satisfies(version, range!, { includePrerelease }), false, `${name} ${version}`);
-    }
+    for (const version of ACCEPTED) assert.equal(semver.satisfies(version, range!, { includePrerelease: true }), true, `${name} ${version}`);
+    for (const version of REJECTED) assert.equal(semver.satisfies(version, range!, { includePrerelease: true }), false, `${name} ${version}`);
   }
 });
 
-test('cordis peer accepts the cordis line of every supported Harness line', () => {
+test('cordis peer is a lower bound only, so a newer cordis line is not blocked', () => {
   const range = pkg.peerDependencies['@deepseek-ai/cordis']!;
   // 0.2.1-rc.5 packages peer on ~4.0.5; 0.2.2-rc.5 on ~4.1.0; 0.3.0-rc.1 on ~4.2.0.
-  for (const version of ['4.0.4', '4.0.5', '4.1.0', '4.1.3', '4.2.0', '4.2.1'])
+  for (const version of ['4.0.4', '4.0.5', '4.1.0', '4.1.3', '4.2.0', '4.2.1', '5.0.0'])
     assert.equal(semver.satisfies(version, range), true, version);
-  for (const version of ['5.0.0', '4.0.3', '4.3.0']) assert.equal(semver.satisfies(version, range), false, version);
+  assert.equal(semver.satisfies('4.0.3', range), false, '4.0.3');
 });
 
 // #93. An installer that resolves each peer from the profile's installation
@@ -97,7 +86,7 @@ test('every peer is optional and keeps its range, so a host-less closure install
     assert.ok(semver.validRange(pkg.peerDependencies[name]!), `${name} keeps a real range`);
   }
   assert.equal(pkg.engines?.dsh, HARNESS_PEER);
-  assert.equal(semver.satisfies('0.2.2-rc.1', pkg.engines!.dsh!, { includePrerelease: true }), false);
+  assert.equal(semver.satisfies('0.2.0', pkg.engines!.dsh!, { includePrerelease: true }), false);
 });
 
 test('optional peers are still installed for development at a version their range accepts', () => {

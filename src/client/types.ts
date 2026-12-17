@@ -5,8 +5,9 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@d
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client';
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client';
 import type {} from '@deepseek-ai/dsh-client-ui-session/client';
-import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client';
-import type { SessionId } from '@deepseek-ai/dsh-session/types';
+// 0.3 moved the `useSessionStatus` root hook into this package. Type-only, so a 0.2 host
+// never has to load it: there the core slot kit provides the same hook.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client';
 import type { createReaderStore } from './store.js';
 import type { OfficialSeat } from './official-slots.js';
 import type { OpenFileOptions, TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client';
@@ -84,17 +85,6 @@ export interface ReaderInjected {
   forkAt?: (seq: number) => void;
   /** Load session history through a target sequence number. */
   loadThrough?: (seq: unknown) => Promise<void>;
-  /**
-   * Selector hook over every Session's pending interaction.
-   *
-   * Harness 0.3.0 stopped injecting `useSessionStatus` into the slot props; the same map is
-   * now published as `uiSession.pendingInteractions`, and the plugin builds this hook from
-   * it so the reading view keeps the same call shape.
-   */
-  useSessionStatus: <S>(
-    selector: (snapshot: ReadonlyMap<SessionId, SessionPendingInteraction>) => S,
-    eq?: (a: S, b: S) => boolean
-  ) => S;
 }
 export type ReaderProps = PropsRuntime<'conversation.view'>
   & PropsLocale<'chat'>
@@ -102,7 +92,7 @@ export type ReaderProps = PropsRuntime<'conversation.view'>
   & PropsStore<ReturnType<typeof createReaderStore>>
   & ReaderInjected;
 export type BlockRenderProps = Pick<ReaderProps, 'renderSlotChain' | 'loadImage' | 'fillComposer'> & {
-  official?: Pick<ReaderProps, 'renderSlot' | 'renderSlotChain' | 'officialImageLoader' | 'officialFileMentions' | 'officialPreviewFile' | 'officialHost' | 'openView'>;
+  official?: Pick<ReaderProps, 'renderSlot' | 'renderSlotChain' | 'officialImageLoader' | 'officialFileMentions' | 'officialPreviewFile' | 'officialHost' | 'openView' | 'inspectCall' | 'inspectRequest'>;
   cwd?: string;
   openFile?: (path: string, options?: OpenFileOptions) => Promise<void> | void;
   revealFile?: (path: string) => Promise<void> | void;

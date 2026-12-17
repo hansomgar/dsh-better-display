@@ -13,11 +13,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 import { Reader } from './Reader.js';
 import { createReaderStore } from './store.js';
 import { installReaderEntry } from './entry.js';
-import { createSessionStatusHook, pendingInteractionsOf } from './session-status.js';
 import type { ClockLanes } from './turn-clock-lane.js';
 import { installBetterDisplaySettings } from './settings.js';
 import { fillComposerDom } from './mcp-app.js';
-import { sessionImageLoader, type AttachmentReader } from './image-source.js';
+import { resetAttachmentForm, sessionImageLoader, type AttachmentReader } from './image-source.js';
 import { fileAddressFor, modeFromSnapshot, openDeliverableFile } from './open-file.js';
 import type { ReaderInjected } from './types.js';
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment';
@@ -72,7 +71,7 @@ export type { DisplayCursor, DisplayText, DisplayTextKind, DisplayTextRequest, D
 export { McpAppFrame } from './McpAppFrame.js';
 export { TEXT_TRANSFORM_SERVICE, createTextTransformRegistry, originalAnswerText } from './text-transform.js';
 export const name = 'dsh-better-display-client';
-export const inject = ['slots', 'sessions', 'conversation', 'uiConversation', 'remote', 'remote.session', 'sidebarRight', 'uiSession'];
+export const inject = ['slots', 'sessions', 'conversation', 'uiConversation', 'remote', 'remote.session', 'sidebarRight'];
 
 // All CSS imports have injected their nodes before this module's body runs.
 ensureStyles();
@@ -82,6 +81,9 @@ export function apply(ctx: Context): void {
   const restoreTextTransform = installTextTransformRegistry(textTransform);
   ctx.provide(TEXT_TRANSFORM_SERVICE, textTransform);
   ctx.effect(() => restoreTextTransform);
+  // A Host reconnect or upgrade can swap the `readAttachment` contract the previous
+  // connection accepted; forget the learned form so the next image probes both shapes.
+  ctx.effect(() => ctx.on('connection/reset', resetAttachmentForm), 'dsh-better-display: attachment form reset');
   const store = createReaderStore();
   // conversation.view is session-scoped, so session persist keys are
   // `dsh.reader.v1.<sessionId>`. One root instance keeps glass, fold
@@ -115,8 +117,6 @@ export function apply(ctx: Context): void {
           const lanes = ctx.get('betterDisplayClockLanes') as ClockLanes | undefined
           return lanes?.get(sessionId)
         },
-        // 0.3.0 no longer injects this hook; it is rebuilt over the published map.
-        useSessionStatus: createSessionStatusHook(pendingInteractionsOf(ctx)),
         officialImageLoader: Object.assign(
           (attachment: ImageAttachmentRef) => ctx.uiConversation.imageUrl(sessionId, attachment),
           { peek: (attachment: ImageAttachmentRef) => ctx.uiConversation.peekImageUrl(sessionId, attachment) },

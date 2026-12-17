@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { memo } from 'react';
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/src/client/index.ts';
+import { SlotCore } from './slot-core.js';
 import {
   acceptMirroredChatNode,
   mirrorOfficialSlot,
@@ -155,13 +155,12 @@ test('owner fileMentions is restored and cannot shadow the official assistant-st
   assert.equal(acceptMirroredChatNode(official!), false);
 
   const forwarded: unknown[] = [];
+  const hostedCalls: unknown[] = [];
   const trigger = (path: string) => ({ path });
   const loadImage = Object.assign(async () => ({ url: 'blob:x' }), { peek: () => undefined });
   const owner = chatNodeOwner({ cwd: '/work' }, {
-    // 0.3.0 passes a discriminated focus object instead of a bare id.
-    openView: (view: string, focus?: { kind: string; callId?: string; turn?: number; step?: number }) => {
-      forwarded.push(`${view}:${focus?.callId ?? `${focus?.turn}/${focus?.step}`}`);
-    },
+    // A 0.2 host has no inspectCall, so the owner falls back to the string openView call.
+    openView: (view: string, focus?: unknown) => { forwarded.push(`${view}:${String(focus)}`); },
     officialImageLoader: loadImage,
     officialFileMentions: (tail, getFileTriggerProps) => {
       forwarded.push([tail, getFileTriggerProps]);
@@ -177,8 +176,19 @@ test('owner fileMentions is restored and cannot shadow the official assistant-st
   assert.deepEqual(forwarded[0], [tail, trigger]);
   owner.inspectCall('call-1');
   assert.equal(forwarded[1], 'trajectory:call-1');
-  owner.inspectRequest(4, 2);
-  assert.equal(forwarded[2], 'trajectory:4/2');
+  assert.equal(owner.inspectRequest, undefined, 'a 0.2 host has no request inspector');
   assert.equal(owner.loadImage, loadImage);
+
+  // A 0.3 host publishes both inspectors; they are used directly instead of openView.
+  const hosted = chatNodeOwner({ cwd: '/work' }, {
+    openView: () => { throw new Error('openView must not be called when the host has inspectors'); },
+    inspectCall: (callId: string) => hostedCalls.push(['call', callId]),
+    inspectRequest: (turn: number, step: number) => hostedCalls.push(['request', turn, step]),
+    officialImageLoader: loadImage,
+    officialFileMentions: () => ({ resolve: () => undefined })
+  } as never);
+  hosted.inspectCall('call-2');
+  hosted.inspectRequest(4, 2);
+  assert.deepEqual(hostedCalls, [['call', 'call-2'], ['request', 4, 2]]);
   stop();
 });

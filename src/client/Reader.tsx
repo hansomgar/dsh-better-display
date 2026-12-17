@@ -9,7 +9,9 @@ import { AssistantNode } from './AssistantNode.js';
 import { ToolActivity, ToolMedia } from './ToolActivity.js';
 import { OfficialNode, OfficialTail } from './OfficialContent.js';
 import { chatNodeOwner } from './chat-node-owner.js';
+import { CompactionDivider } from './compaction-divider.js';
 import { OFFICIAL_SEATS, readerGroupAction, useReaderPresentation } from './official-slots.js';
+import { callStringOpenView, selectConversationView } from './conversation-view.js';
 import { SessionPanelAside } from './session-panel-aside.js';
 import { preparingLabel, readerFlow } from './tool-activity.js';
 import { Disclosure, ProcessFragment, RetiringTurnContext, RetiringTurns, StatusText, useMotionAllowed, usePinnedSelection, useReadingScroll } from './motion.js';
@@ -88,64 +90,6 @@ type SeatProps = BlockRenderProps & Pick<ReaderProps, 'useChat' | 'sessionId'> &
   nodeKey: string; boundary: TurnBoundary; pinned?: boolean; processOpen?: boolean;
 };
 
-const CompactionDivider = memo(function CompactionDivider({ data }: {
-  data: { summary?: string | null; shadowedItemCount?: number | null; shadowedTokenCount?: number | null } | null;
-}) {
-  const [open, setOpen] = useState(false);
-  if (!data) return null;
-
-  const hasSummary = typeof data.summary === 'string' && data.summary.trim().length > 0;
-  const items = data.shadowedItemCount;
-  const tokens = data.shadowedTokenCount;
-
-  let label = '已压缩历史上下文';
-  if (items && tokens) {
-    const kTokens = tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
-    label = `已压缩 ${items} 条上下文 · 释放约 ${kTokens} tokens`;
-  } else if (items) {
-    label = `已压缩 ${items} 条上下文`;
-  } else if (tokens) {
-    const kTokens = tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
-    label = `已压缩上下文 · 释放约 ${kTokens} tokens`;
-  }
-
-  return (
-    <div className={css.compactionRow} data-reader-compaction>
-      <div className={css.compactionLine}>
-        {hasSummary ? (
-          <button
-            type="button"
-            className={`${css.compactionPill} ${css.compactionButton}`}
-            onClick={() => setOpen(v => !v)}
-            aria-expanded={open}
-            title={open ? '收起历史记忆摘要' : '展开查看此节点提炼的记忆摘要'}
-          >
-            <svg className={css.compactionIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor">
-              <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z" strokeWidth="1.2" />
-              <path d="M8 5v3.2l2 1.8" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>{label}</span>
-            <span className={css.compactionToggle}>{open ? '收起备忘' : '查看备忘'}</span>
-          </button>
-        ) : (
-          <span className={css.compactionPill}>
-            <svg className={css.compactionIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor">
-              <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z" strokeWidth="1.2" />
-              <path d="M8 5v3.2l2 1.8" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>{label}</span>
-          </span>
-        )}
-      </div>
-      {open && hasSummary && (
-        <div className={css.compactionSummaryBox} data-reader-anchor>
-          <div className={css.compactionSummaryHeader}>前期对话要点备忘</div>
-          <MarkdownText text={data.summary!} labels={markdownLabels} />
-        </div>
-      )}
-    </div>
-  );
-});
 
 const ProcessNode = memo(function ProcessNode({ useChat, t, nodeKey, open, motion, onRead, returnFocusTo }: Pick<ReaderProps, 'useChat' | 't'> & {
   nodeKey: string; open: boolean; motion: boolean; onRead: () => void; returnFocusTo: RefObject<HTMLButtonElement>;
@@ -172,13 +116,7 @@ const ProcessNode = memo(function ProcessNode({ useChat, t, nodeKey, open, motio
       content = node.data.compaction ? <CompactionDivider data={node.data.compaction} /> : null;
     }
   }
-  else if (isNode(node, 'compaction')) {
-    // 0.3.0 adds a progress state without counts; a run in progress shows its status text.
-    const data = node.data;
-    content = 'status' in data
-      ? <CompactionDivider data={{ summary: data.status === 'running' ? '正在压缩历史上下文…' : undefined }} />
-      : <CompactionDivider data={data} />;
-  }
+  else if (isNode(node, 'compaction')) content = <CompactionDivider data={node.data} />;
   else if (isNode(node, 'command')) content = <JsonBlock label="命令记录" payload={node.data} truncatedLabel={truncatedJsonLabel} />;
   return content && <ProcessFragment open={open} motion={motion} onRead={onRead} returnFocusTo={returnFocusTo} nodeKey={nodeKey} framed>{content}</ProcessFragment>;
 });
@@ -265,8 +203,10 @@ const MainNode = memo(function MainNode({ useChat, nodeKey, boundary, pinned, pr
   // look like it handled a case that cannot occur.
   return <OfficialNode {...render} node={node} fallback={<div className={css.unknown} data-reader-anchor>
     <p>此记录类型暂未接入阅读页：{node.kind}</p>
-    {/* 0.3.0 requires a focus object: this only switches views, and an unaccepted kind is ignored. */}
-    {render.official && <button type="button" className={css.textButton} onClick={() => render.official!.openView('chat', { kind: 'tool-call', callId: node.key })}>在对话中查看</button>}
+    {render.official && <button type="button" className={css.textButton} onClick={() => {
+      callStringOpenView(render.official!.openView, 'chat', node.key);
+      selectConversationView(render.sessionId, 'chat');
+    }}>在对话中查看</button>}
     <JsonBlock label="查看原始记录" payload={node.data} truncatedLabel={truncatedJsonLabel} />
   </div>} />;
 });
@@ -493,7 +433,7 @@ const TurnGroup = memo(function TurnGroup({ group, motion, autoFold, pinnedKeys,
   const snapshot = props.useChat(snapshot => snapshot);
   const nodes = snapshot.nodes;
   const turn = group.turn === null ? undefined : snapshot.timeline.turns.get(group.turn);
-  const interaction = props.useSessionStatus(snapshot => snapshot.get(props.sessionId));
+  const interaction = props.useSessionStatus(snapshot => snapshot.get(props.sessionId)?.pendingInteraction);
   const sessionRunning = props.useSession(snapshot => snapshot.running);
   const boundary = useMemo(() => boundaryOf(turn), [turn]);
   const choiceKey = processChoiceKey(group.key, boundary);
@@ -564,7 +504,8 @@ const TurnGroup = memo(function TurnGroup({ group, motion, autoFold, pinnedKeys,
     officialImageLoader: props.officialImageLoader, officialFileMentions: props.officialFileMentions,
     officialPreviewFile: props.officialPreviewFile,
     officialHost: props.officialHost, openView: props.openView,
-  }), [props.renderSlot, props.renderSlotChain, props.officialImageLoader, props.officialFileMentions, props.officialPreviewFile, props.officialHost, props.openView]);
+    inspectCall: props.inspectCall, inspectRequest: props.inspectRequest,
+  }), [props.renderSlot, props.renderSlotChain, props.officialImageLoader, props.officialFileMentions, props.officialPreviewFile, props.officialHost, props.openView, props.inspectCall, props.inspectRequest]);
   const cwd = props.useSessions(state => state.byId[props.sessionId]?.cwd);
   const runMs = turn?.start && turn?.end ? Math.max(0, turn.end.time - turn.start.time) : undefined;
   const metrics = useMemo(() => ({
@@ -667,7 +608,7 @@ export function Reader(props: ReaderProps) {
   const renderKeys = useMemo(() => visibleChatKeys({ order, nodes }), [order, nodes, rewindSignature]);
   const timeline = props.useChat(snapshot => snapshot.timeline);
   const running = props.useSession(snapshot => snapshot.running);
-  const pending = props.useSessionStatus(snapshot => snapshot.get(props.sessionId));
+  const pending = props.useSessionStatus(snapshot => snapshot.get(props.sessionId)?.pendingInteraction);
   const openError = props.useSession(snapshot => snapshot.openError);
   const loading = props.useSession(snapshot => snapshot.openState === 'loading');
   const hasMore = props.useSession(snapshot => snapshot.hasMore);
@@ -903,7 +844,7 @@ export function Reader(props: ReaderProps) {
         try { await props.loadOlder(); } catch { setHistoryError(true); }
       }}>{loadingOlder ? '正在加载更早记录' : '加载更早记录'}</button>}
       {historyError && <div className={css.notice}>历史记录加载失败，可再次尝试；现有内容未改变。</div>}
-      {openError && <div className={css.error} role="alert">会话暂时无法读取：{openError.message}</div>}
+      {openError && <div className={css.error} role="alert">会话暂时无法读取：{openError instanceof Error ? openError.message : String(openError)}</div>}
       {loading && groups.length === 0 && <p className={css.empty} role="status">正在读取会话…</p>}
       <RetiringTurns groups={groups} render={group => <TurnGroup {...props} group={group} motion={motion} autoFold={autoFold} pinnedKeys={pinnedKeys} selectedProcessKeys={selectedProcessKeys} isAwaitingModel={isAwaitingModel && group.key === groups.at(-1)?.key} />} />
       {pendingInputs.map((item, index) => {
