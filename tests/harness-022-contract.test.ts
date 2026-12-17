@@ -5,13 +5,20 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { memo } from 'react';
+import { createElement, memo } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { SlotCore } from './slot-core.js';
 import {
   acceptMirroredChatNode,
   mirrorOfficialSlot,
   type CompositionRegistry
 } from '../src/client/official-slots.js';
+
+/** A component whose markup names it, so a mirror can be observed through its wrapper. */
+const marker = (label: string) => function MarkerComponent() {
+  return createElement('span', null, label);
+};
+const markup = (component: unknown) => renderToStaticMarkup(createElement(component as never, { renderSlot: () => null } as never));
 import { chatNodeOwner } from '../src/client/chat-node-owner.js';
 
 function registry() {
@@ -45,7 +52,7 @@ function registry() {
 // mirror from dropping the seat; it is not evidence that only 0.2.2 was checked.
 test('guard: user.before chain seat stays mirrored with its selectors, and steering keeps its inject', () => {
   const { core, slots, register } = registry();
-  const UserView = memo(() => null);
+  const UserView = marker('user-view');
   const steeringInject = () => ({ renderSlotChain: () => null });
   register(
     {
@@ -58,7 +65,7 @@ test('guard: user.before chain seat stays mirrored with its selectors, and steer
   register({ name: 'source', key: 'steering', inject: steeringInject }, UserView);
   const select = (owner: { kind: string }) =>
     owner.kind === 'user' ? { label: 'telegram' } : null;
-  const Badge = () => null;
+  const Badge = marker('badge');
   register({ name: 'conversation.chat.user.before', select, priority: -1 }, Badge);
 
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.nodes');
@@ -70,12 +77,12 @@ test('guard: user.before chain seat stays mirrored with its selectors, and steer
   ]);
   assert.equal(user.children!['reader.nodes/conversation.chat.user.before']!.kind, 'chain');
   // Steering declares no child seat, so its component is the official one, inject intact.
-  assert.equal(steering.component, UserView);
+  assert.match(markup(steering.component), /user-view/);
   assert.equal(steering.inject, steeringInject);
 
   const seat = core.entriesOfSlot('reader.nodes/conversation.chat.user.before');
   assert.equal(seat.length, 1);
-  assert.equal(seat[0]!.component, Badge);
+  assert.match(markup(seat[0]!.component), /badge/);
   assert.equal(seat[0]!.select, select);
   assert.equal(seat[0]!.options.priority, -1);
 
@@ -93,25 +100,19 @@ test('guard: a hoc child seat mirrors layer id, key and order', () => {
     { name: 'source', key: 'command', children: { fence: { kind: 'hoc', scope: 'session' } } },
     memo(() => null)
   );
-  const Outer = () => null;
-  const Diff = () => null;
+  const Outer = marker('outer');
+  const Diff = marker('diff');
   register({ name: 'fence', id: 'frame', order: -1 }, Outer);
   register({ name: 'fence', id: 'rows', key: 'diff', order: 2 }, Diff);
 
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.nodes');
   const layers = core.entriesOfSlot('reader.nodes/fence');
   assert.deepEqual(
-    layers.map(entry => [
-      entry.component,
-      entry.options.id,
-      entry.options.key,
-      entry.options.order
-    ]),
-    [
-      [Outer, 'frame', undefined, -1],
-      [Diff, 'rows', 'diff', 2]
-    ]
+    layers.map(entry => [entry.options.id, entry.options.key, entry.options.order]),
+    [['frame', undefined, -1], ['rows', 'diff', 2]]
   );
+  assert.match(markup(layers[0]!.component), /outer/);
+  assert.match(markup(layers[1]!.component), /diff/);
   stop();
   assert.equal(core.entriesOfSlot('reader.nodes/fence').length, 0);
 });

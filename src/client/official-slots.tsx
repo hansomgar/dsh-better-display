@@ -164,10 +164,10 @@ export function readerTailMatch(value: unknown, displayedPaths?: readonly string
     : value;
 }
 
-function tailPresentation(component: unknown) {
-  const Original = component as ComponentType<Record<string, unknown>>;
+function tailPresentation(resolve: () => unknown) {
   return memo(function ReaderTailPresentation(props: Record<string, unknown>) {
     const matched = useMemo(() => readerTailMatch(props.matched, props.readerProducedPaths as readonly string[] | undefined), [props.matched, props.readerProducedPaths]);
+    const Original = resolve() as ComponentType<Record<string, unknown>>;
     return createElement(Original, { ...props, matched });
   });
 }
@@ -184,21 +184,38 @@ export function officialChildren(slots: Pick<CompositionRegistry, 'spec'>): { [K
   })) as { [K in OfficialSeat]: SlotSpec<SlotMap[K]> };
 }
 
-function translatedComponent(entry: StoredEntry, names: ReadonlyMap<string, string>) {
-  if (names.size === 0) return entry.component;
-  const Original = entry.component as ComponentType<Record<string, unknown>>;
+/** Translate a layer's child slot names into this mirror's seats. */
+function translatedRenders(props: RenderProps, names: ReadonlyMap<string, string>) {
+  const translate = (render: Render | undefined): Render => (key, owner, options) => {
+    const seat = names.get(key);
+    if (!seat || !render) throw new Error(`Undeclared official child slot: ${key}`);
+    return render(seat, owner, options);
+  };
+  return {
+    renderSlot: translate(props.renderSlot),
+    ...(props.renderSlotChain ? { renderSlotChain: translate(props.renderSlotChain) } : {}),
+  };
+}
+
+/**
+ * Wrap one source component for the mirror seat.
+ *
+ * The component is resolved on every render instead of being captured at registration
+ * time: a decorator plugin may rewrite `entry.component` in place (as
+ * `dsh-rewind-plugin` does), and a captured reference would keep rendering the replaced
+ * component forever (#120). A swap remounts the subtree, exactly as a replacement
+ * registration would.
+ */
+function translatedComponent(resolve: () => unknown, names: ReadonlyMap<string, string>) {
+  if (names.size === 0) {
+    return memo(function OfficialSlotChildren(props: RenderProps) {
+      const Original = resolve() as ComponentType<Record<string, unknown>>;
+      return createElement(Original, props);
+    });
+  }
   return memo(function OfficialSlotChildren(props: RenderProps) {
-    const renders = useMemo(() => {
-      const translate = (render: Render | undefined): Render => (key, owner, options) => {
-        const seat = names.get(key);
-        if (!seat || !render) throw new Error(`Undeclared official child slot: ${key}`);
-        return render(seat, owner, options);
-      };
-      return {
-        renderSlot: translate(props.renderSlot),
-        ...(props.renderSlotChain ? { renderSlotChain: translate(props.renderSlotChain) } : {}),
-      };
-    }, [props.renderSlot, props.renderSlotChain]);
+    const renders = useMemo(() => translatedRenders(props, names), [props.renderSlot, props.renderSlotChain, names]);
+    const Original = resolve() as ComponentType<Record<string, unknown>>;
     return createElement(Original, { ...props, ...renders });
   });
 }
@@ -208,10 +225,10 @@ function translatedComponent(entry: StoredEntry, names: ReadonlyMap<string, stri
  * remount existing cards or recreate their subscriptions. A source unload/HMR
  * disposes the corresponding subtree and closures before its replacement.
  *
- * A keyed source cell whose component identity changes in place is re-mirrored
- * on the next ledger notification. List/chain cells keep the registration-only
- * path because their display order follows registration sequence, so replacing
- * their registration could reorder them.
+ * A mirrored component resolves its source on each render, so a component rewritten
+ * in place is observed without a ledger event and without re-registering the seat
+ * (#120). Replacing the registration (HMR, a new entry object) still disposes the
+ * mirror, as before.
  */
 export function mirrorOfficialSlot(
   slots: CompositionRegistry,
@@ -220,15 +237,14 @@ export function mirrorOfficialSlot(
   namespace: string,
   accept: (entry: StoredEntry) => boolean = () => true,
 ): () => void {
-  const mounted = new Map<StoredEntry, { component: unknown; dispose: () => void }>();
+  const mounted = new Map<StoredEntry, { dispose: () => void }>();
   let stopped = false;
   const reconcile = () => {
     if (stopped) return;
     const entries = slots.entriesOfSlot(source).filter(accept);
     const wanted = new Set(entries);
-    const followsComponent = slots.spec(source)?.kind === 'keyed';
     for (const [entry, record] of [...mounted]) {
-      if (wanted.has(entry) && (!followsComponent || record.component === entry.component)) continue;
+      if (wanted.has(entry)) continue;
       record.dispose();
       mounted.delete(entry);
     }
@@ -240,18 +256,20 @@ export function mirrorOfficialSlot(
       const dispose = () => { for (const stop of disposers.splice(0).reverse()) stop(); };
       try {
         const { component: _component, options, children: _children, ...metadata } = entry;
-        const presentation = source === OFFICIAL_SLOTS.tail && entry.locale === 'deliverables'
-          ? { ...entry, component: tailPresentation(entry.component) }
-          : entry;
+        let resolve: () => unknown = () => entry.component;
+        if (source === OFFICIAL_SLOTS.tail && entry.locale === 'deliverables') {
+          const presented = tailPresentation(resolve);
+          resolve = () => presented;
+        }
         disposers.push(slots.register({
           ...options, ...metadata, name: target,
           ...(names.size ? { children } : {}),
           registrant: `dsh-better-display → ${entry.registrant ?? source}`,
-        }, translatedComponent(presentation, names)));
+        }, translatedComponent(resolve, names)));
         for (const [key, seat] of names) {
           disposers.push(mirrorOfficialSlot(slots, key, seat, namespace));
         }
-        mounted.set(entry, { component: entry.component, dispose });
+        mounted.set(entry, { dispose });
       } catch (error) {
         dispose();
         throw error;

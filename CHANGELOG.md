@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.4 — 2026-12-17
+
+- **A mirrored official component is resolved at render time.** `mirrorOfficialSlot` used
+  to capture `entry.component` when it registered the seat, so a decorator plugin that
+  rewrote the official entry in place kept rendering the replaced component — with
+  `dsh-rewind-plugin`, its ↶ button never appeared while Better Display was enabled
+  (upstream #120). The mirror now reads the source component on each render, so an
+  in-place replacement is observed without a ledger event and without re-registering the
+  seat; metadata, child seats and disposal are unchanged.
+- Tests render the mirrored wrapper (`react-dom/server`) and assert the replaced component
+  is what the seat draws; `react-dom` is a devDependency only.
+
 ## 0.14.3 — 2026-12-17
 
 Merges the parts of upstream 0.4.2 that are a better fix than this fork's own 0.3 work,

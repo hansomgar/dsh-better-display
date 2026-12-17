@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { memo } from 'react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { SlotCore } from './slot-core.js';
 import { acceptMirroredChatNode, mirrorOfficialSlot, readerTailMatch, type CompositionRegistry } from '../src/client/official-slots.js';
+
+/** A component whose rendered markup names it, so a mirror can be observed. */
+const Marker = (label: string) => function MarkerComponent() {
+  return createElement('span', null, label);
+};
+const markup = (component: unknown) => renderToStaticMarkup(createElement(component as never, { renderSlot: () => null } as never));
 
 function registry(kind: 'keyed' | 'chain' | 'list' = 'keyed') {
   const core = new SlotCore();
@@ -34,7 +41,7 @@ test('official present cards retain their data while the existing Reader produce
 
 test('official memo components retain injection, store, locale and selector metadata', () => {
   const { core, slots, register } = registry('chain');
-  const component = memo(() => null);
+  const component = Marker('metadata');
   const inject = () => ({ hooks: { status: { getSnapshot: () => 1, subscribe: () => () => {} } } });
   const select = (owner: unknown) => owner;
   const store = { create: () => ({}) };
@@ -42,7 +49,7 @@ test('official memo components retain injection, store, locale and selector meta
   const before = core.entriesOfSlot('source')[0];
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children');
   const mirrored = core.entriesOfSlot('reader')[0];
-  assert.equal(mirrored.component, component);
+  assert.match(markup(mirrored.component), /metadata/);
   assert.equal(mirrored.inject, inject);
   assert.equal(mirrored.select, select);
   assert.equal(mirrored.store, store);
@@ -58,11 +65,11 @@ test('nested declarations use distinct seats and are disposed without touching t
   const { core, slots, register } = registry();
   const hookContext = { hooks: { turnData: () => () => 'live' } };
   register({ name: 'source', key: 'read-image', children: { images: { kind: 'single', scope: 'session', inject: hookContext } } }, () => null);
-  const child = memo(() => null);
+  const child = Marker('child');
   register({ name: 'images', locale: 'images' }, child);
   const before = core.snapshot('source');
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children');
-  assert.equal(core.entriesOfSlot('reader.children/images')[0].component, child);
+  assert.match(markup(core.entriesOfSlot('reader.children/images')[0].component), /child/);
   assert.equal(slots.spec('reader.children/images')?.inject, hookContext);
   assert.deepEqual(core.snapshot('source'), before);
   stop();
@@ -72,9 +79,9 @@ test('nested declarations use distinct seats and are disposed without touching t
 
 test('new registrations do not remount existing cards; winner changes and unload reconcile', async () => {
   const { core, slots, register } = registry();
-  const first = memo(() => null);
-  const second = memo(() => null);
-  const fallback = memo(() => null);
+  const first = Marker('first');
+  const second = Marker('second');
+  const fallback = Marker('fallback');
   register({ name: 'source', key: 'read' }, first);
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children');
   const originalSeat = core.entriesOfSlot('reader')[0];
@@ -84,38 +91,43 @@ test('new registrations do not remount existing cards; winner changes and unload
   assert.equal(core.entriesOfSlot('reader').length, 2);
   const restore = register({ name: 'source', key: 'read', priority: -1 }, fallback);
   await changed();
-  assert.equal(core.entriesOfSlot('reader').find(e => e.options.key === 'read')?.component, fallback);
+  assert.match(markup(core.entriesOfSlot('reader').find(e => e.options.key === 'read')?.component), /fallback/);
   restore();
   removeNew();
   await changed();
   assert.equal(core.entriesOfSlot('reader').length, 1);
-  assert.equal(core.entriesOfSlot('reader')[0].component, first);
+  assert.match(markup(core.entriesOfSlot('reader')[0].component), /first/);
   stop();
   register({ name: 'source', key: 'after-reader-unload' }, second);
   await changed();
   assert.equal(core.entriesOfSlot('reader').length, 0);
 });
 
-test('a keyed source component replaced in place is re-mirrored', async () => {
+test('a keyed source component replaced in place is resolved at render time', async () => {
   const { core, slots, register } = registry();
-  const official = memo(() => null);
-  const decorated = memo(() => null);
+  const official = Marker('official');
+  const decorated = Marker('decorated');
   register({ name: 'source', key: 'user' }, official);
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children');
+  const mirrored = core.entriesOfSlot('reader')[0];
   const sourceEntry = core.entriesOfSlot('source')[0];
   assert.ok(sourceEntry);
+  assert.ok(mirrored);
+  assert.match(markup(mirrored.component), /official/);
   sourceEntry.component = decorated;
-  // A decorator that replaces the component in place also nudges the ledger.
+  // A decorator that replaces the component in place also nudges the ledger; the render
+  // must observe the new component even without a replacement registration.
   register({ name: 'source', key: 'nudge' }, () => null)();
   await changed();
-  assert.equal(core.entriesOfSlot('reader').find(entry => entry.options.key === 'user')?.component, decorated);
+  assert.equal(core.entriesOfSlot('reader')[0], mirrored);
+  assert.match(markup(mirrored.component), /decorated/);
   stop();
 });
 
-test('a list source component replaced in place keeps the registration-only path', async () => {
+test('a list source component replaced in place is resolved without re-registering', async () => {
   const { core, slots, register } = registry('list');
-  const official = memo(() => null);
-  const decorated = memo(() => null);
+  const official = Marker('official');
+  const decorated = Marker('decorated');
   register({ name: 'source', id: 'row' }, official);
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children');
   const mirrored = core.entriesOfSlot('reader')[0];
@@ -126,20 +138,20 @@ test('a list source component replaced in place keeps the registration-only path
   register({ name: 'source', id: 'nudge' }, () => null)();
   await changed();
   assert.equal(core.entriesOfSlot('reader')[0], mirrored);
-  assert.equal(mirrored.component, official);
+  assert.match(markup(mirrored.component), /decorated/);
   stop();
 });
 
 test('a lower-priority assistant-step replacement is mirrored and the official renderer is not', () => {
   const { core, slots, register } = registry();
-  const official = memo(() => null);
-  const foreign = memo(() => null);
-  const tool = memo(() => null);
-  const user = memo(() => null);
+  const official = Marker('official');
+  const foreign = Marker('foreign');
+  const tool = Marker('tool');
+  const user = Marker('user');
   register({ name: 'source', key: 'assistant-step' }, official);
   register({ name: 'source', key: 'assistant-step', priority: -10 }, foreign);
   register({ name: 'source', key: 'tool-call', priority: -10 }, tool);
-  register({ name: 'source', key: 'turn-process' }, memo(() => null));
+  register({ name: 'source', key: 'turn-process' }, () => null);
   register({ name: 'source', key: 'user' }, user);
   const winner = core.entriesOfSlot('source').find(entry => entry.options.key === 'assistant-step');
   assert.ok(winner);
@@ -148,9 +160,9 @@ test('a lower-priority assistant-step replacement is mirrored and the official r
   const stop = mirrorOfficialSlot(slots, 'source', 'reader', 'reader.children', acceptMirroredChatNode);
   const mirrored = core.entriesOfSlot('reader');
   assert.deepEqual(mirrored.map(entry => entry.options.key).sort(), ['assistant-step', 'user']);
-  assert.equal(mirrored.find(entry => entry.options.key === 'assistant-step')?.component, foreign);
+  assert.match(markup(mirrored.find(entry => entry.options.key === 'assistant-step')?.component), /foreign/);
   assert.equal(mirrored.find(entry => entry.options.key === 'assistant-step')?.options.priority, -10);
-  assert.equal(mirrored.some(entry => entry.component === official || entry.component === tool), false);
+  assert.match(markup(mirrored.find(entry => entry.options.key === 'user')?.component), /user/);
   stop();
   assert.equal(core.entriesOfSlot('reader').length, 0);
   assert.equal(core.entriesOfSlot('source').find(entry => entry.options.key === 'assistant-step')?.component, foreign);
@@ -158,7 +170,7 @@ test('a lower-priority assistant-step replacement is mirrored and the official r
 
 test('the official assistant-step priority stays on the source slot', () => {
   const { core, slots, register } = registry();
-  const official = memo(() => null);
+  const official = Marker('official');
   register({ name: 'source', key: 'assistant-step', priority: 0 }, official);
   const entry = core.entriesOfSlot('source')[0];
   assert.ok(entry);

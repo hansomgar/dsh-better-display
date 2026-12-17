@@ -14,7 +14,7 @@ Open **Settings → Plugins → Add plugin** and enter this in “Package name o
 github:hansomgar/dsh-better-display
 ```
 
-The desktop plugin manager owns the Desktop profile and its bundled package manager. This version is `0.14.3` and `engines.dsh` is `>=0.2.1-rc.1` — a lower bound only, with no upper bound, so Harness 0.2.1 and every later line are covered. `lib/` is built and distributed with the repo; normal use needs no clone, build, or DSHX installation. Follow the app if it asks you to reload or reopen after installation.
+The desktop plugin manager owns the Desktop profile and its bundled package manager. This version is `0.14.4` and `engines.dsh` is `>=0.2.1-rc.1` — a lower bound only, with no upper bound, so Harness 0.2.1 and every later line are covered. `lib/` is built and distributed with the repo; normal use needs no clone, build, or DSHX installation. Follow the app if it asks you to reload or reopen after installation.
 
 ### Web CLI
 
