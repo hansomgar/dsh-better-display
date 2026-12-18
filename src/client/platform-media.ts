@@ -35,6 +35,13 @@ const UNC_OR_DEVICE = /^[/\\]{2}/u;
 /** A URL scheme. A Windows drive letter (`C:`) is not one. */
 const URL_SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/u;
 const DRIVE_PREFIX = /^[A-Za-z]:/u;
+/**
+ * A Windows drive path pasted in POSIX style (`/E:/…`).
+ *
+ * The leading slash is not a filesystem root here: the host file route would receive
+ * `/E:/…`, which Windows reads as `\E:\…` on the current drive, and the image 404s.
+ */
+const POSIX_DRIVE = /^\/([A-Za-z]:)(?=[/\\]|$)/u;
 /** Base used only to ask the host helper whether a path is admissible. */
 const PATH_GATE = 'https://host.invalid/';
 
@@ -118,6 +125,7 @@ function authoredPath(value: string): string | undefined {
   if (typeof value !== 'string') return undefined;
   let path = decodedDestination(value);
   if (path === undefined || hostilePath(path)) return undefined;
+  path = path.replace(POSIX_DRIVE, '$1');
   const locator = COLON_LOCATOR.exec(path);
   if (locator !== null) {
     const stripped = path.slice(0, locator.index);

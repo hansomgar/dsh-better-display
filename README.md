@@ -14,7 +14,7 @@
 github:hansomgar/dsh-better-display
 ```
 
-桌面端的插件管理器负责 Desktop profile 和其内置包管理器。本仓库版本 `0.14.5`，`engines.dsh` 为 `>=0.2.1-rc.1`（只设下限、不设上限），覆盖 Harness 0.2.1 及之后的版本线。`lib/` 已编译好并随仓库分发；普通使用不需要 clone、构建或安装 DSHX。若应用在安装完成后提示刷新或重新打开，请按提示完成。
+桌面端的插件管理器负责 Desktop profile 和其内置包管理器。本仓库版本 `0.14.6`，`engines.dsh` 为 `>=0.2.1-rc.1`（只设下限、不设上限），覆盖 Harness 0.2.1 及之后的版本线。`lib/` 已编译好并随仓库分发；普通使用不需要 clone、构建或安装 DSHX。若应用在安装完成后提示刷新或重新打开，请按提示完成。
 
 ### Web CLI
 

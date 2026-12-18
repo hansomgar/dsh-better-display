@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
+  attemptedImagePath,
   fileMediaUrlForBase,
   localImagePath,
   localPathMediaUrl,
@@ -36,6 +37,21 @@ test('Windows drive paths reach the file API; UNC and protocol-relative URLs do 
   assert.equal(localImagePath(String.raw`C:/Users\HSG\a.png`), String.raw`C:/Users\HSG\a.png`);
   assert.equal(localImagePath(String.raw`\\server\share\a.png`), undefined);
   assert.equal(localImagePath('//cdn.example.com/a.png'), undefined);
+});
+
+test('a Windows drive pasted as /E:/ is normalized to the drive path itself', () => {
+  const pasted = '/E:/Data/data_vscode/2026/agentSignin/phanthyworkSignin/phanthywork-account-switcher/preview.png';
+  const native = pasted.slice(1);
+  assert.equal(localImagePath(pasted), native);
+  assert.equal(resolveImagePath(String.raw`E:\work`, pasted), native);
+  assert.equal(attemptedImagePath(String.raw`E:\work`, pasted), native);
+  assert.equal(
+    new URL(localPathMediaUrl('http:', 'http://127.0.0.1:43127', pasted)!).searchParams.get('path'),
+    native
+  );
+  // The decoded form takes the same route; a POSIX absolute keeps its root.
+  assert.equal(localImagePath('/%45:/Data/a.png'), 'E:/Data/a.png');
+  assert.equal(localImagePath('/tmp/a.png'), '/tmp/a.png');
 });
 
 test('the Reader never emits a file URL the host chat view would refuse', () => {

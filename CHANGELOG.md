@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.6 — 2026-12-18
+
+- **A Windows path pasted as `/E:/…` resolves to the drive path.** Agent answers often
+  write absolute paths in POSIX style. The host file route received `/E:/Data/…`, which
+  Windows reads as `\E:\Data\…` on the current drive, so a Markdown image at that
+  destination rendered 「图片加载失败」 with the path shown in the placeholder (seen on a
+  `preview.png` under `E:\Data\…\agentSignin`). `authoredPath` now drops the leading
+  slash when a drive letter follows it, before the host file URL is built, so the route
+  receives `E:/Data/…`; the attempted-path line in the failure placeholder shows the
+  normalized drive path too. POSIX absolutes (`/tmp/a.png`) and UNC/device paths keep
+  their existing behavior.
+
 ## 0.14.5 — 2026-12-17
 
 - **A tool picture that a programmatic call repeats renders once.** `cua_run_code` (and any
